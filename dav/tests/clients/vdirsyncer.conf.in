@@ -1,0 +1,38 @@
+# vdirsyncer (https://vdirsyncer.pimutils.org) against the Syncd DAV server.
+# run_vdirsyncer.sh fills in @URL@, @USER@, @PASSWORD@ and @DIR@.
+[general]
+status_path = "@DIR@/status/"
+
+[pair cal]
+a = "cal_local"
+b = "cal_syncd"
+collections = ["from b"]
+conflict_resolution = "b wins"
+
+[storage cal_local]
+type = "filesystem"
+path = "@DIR@/calendars/"
+fileext = ".ics"
+
+[storage cal_syncd]
+type = "caldav"
+url = "@URL@"
+username = "@USER@"
+password = "@PASSWORD@"
+
+[pair card]
+a = "card_local"
+b = "card_syncd"
+collections = ["from b"]
+conflict_resolution = "b wins"
+
+[storage card_local]
+type = "filesystem"
+path = "@DIR@/contacts/"
+fileext = ".vcf"
+
+[storage card_syncd]
+type = "carddav"
+url = "@URL@"
+username = "@USER@"
+password = "@PASSWORD@"

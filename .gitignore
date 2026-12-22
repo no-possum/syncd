@@ -1,0 +1,38 @@
+# CMake build output
+/build/
+/cmake-build-*/
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+compile_commands.json
+
+# Generated build artifacts
+*.o
+*.a
+*.so
+*.dll
+*.exe
+*.lib
+*.obj
+*.pdb
+*.ilk
+*.cab
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Operating system
+.DS_Store
+Thumbs.db
+
+# Editor temporary files
+*.swp
+*.swo
+*~
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example

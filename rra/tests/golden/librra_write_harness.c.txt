@@ -1,0 +1,62 @@
+/*
+ * librra_write_harness.c.txt — how the golden bytes in test_rra_write_wire.c
+ * were produced. NOT part of the build (hence .txt).
+ *
+ * It #includes librra-0.14's lib/rrac.c VERBATIM and replaces only the socket
+ * layer with a capture buffer, so the bytes printed are exactly what
+ * rrac_send_65 / rrac_send_66 / rrac_send_6f / rrac_send_data write.
+ *
+ * To re-run: unpack librra-0.14.tar.gz, create a stubs/ directory with
+ *   synce.h         stdint/stdbool/endian.h; typedef uint16_t WCHAR; typedef int32_t HRESULT;
+ *                   struct FILETIME {uint32_t lo, hi;}; #define FAILED(x) ((x) < 0);
+ *                   #define letoh16 le16toh, letoh32 le32toh; synce_strerror()
+ *   rapi.h          RapiConnection, rapi_connection_get_local_ip/select, CeStartReplication
+ *   synce_log.h     synce_trace/error/warning as no-op macros
+ *   synce_socket.h  SynceSocket + EVENT_* + the synce_socket_* prototypes used below
+ * replace RRAC_C below with the path to lib/rrac.c, and
+ *   gcc -w -I stubs -I librra-0.14/lib -o harness harness.c && ./harness
+ */
+#include <stdio.h>
+#include <string.h>
+#include <stdlib.h>
+#include "RRAC_C"
+static unsigned char cap[1 << 16]; static size_t cap_len;
+struct SynceSocket { int x; };
+SynceSocket *synce_socket_new(void) { return calloc(1, sizeof(SynceSocket)); }
+bool synce_socket_listen(SynceSocket *s, const char *ip, int port) { return true; }
+SynceSocket *synce_socket_accept(SynceSocket *s, void *x) { return calloc(1, sizeof(SynceSocket)); }
+void synce_socket_free(SynceSocket *s) { free(s); }
+int synce_socket_get_descriptor(SynceSocket *s) { return 0; }
+bool synce_socket_wait(SynceSocket *s, int t, short *ev) { return false; }
+bool synce_socket_read(SynceSocket *s, void *p, size_t n) { return false; }
+bool synce_socket_write(SynceSocket *s, const void *p, size_t n) { memcpy(cap + cap_len, p, n); cap_len += n; return true; }
+const char *rapi_connection_get_local_ip(RapiConnection *c) { return "0"; }
+void rapi_connection_select(RapiConnection *c) {}
+HRESULT CeStartReplication(void) { return 0; }
+const char *synce_strerror(HRESULT hr) { return ""; }
+static void dump(const char *name) {
+	printf("%s (%zu):", name, cap_len);
+	for (size_t i = 0; i < cap_len; i++) printf("%s0x%02x,", i % 16 ? " " : "\n\t", cap[i]);
+	printf("\n"); cap_len = 0;
+}
+int main(void) {
+	RRAC *r = rrac_new(); rrac_connect(r, NULL);
+	rrac_send_65(r, 0x00002712, 0x0f001d76, 0x0f001d76, 0); dump("mark_unchanged 65(0x2712,0x0f001d76,0x0f001d76,0)");
+	rrac_send_65(r, 0x00002712, 0x0f002000, 0x0f002000, 0x08000000); dump("confirm_id 65(0x2712,0x0f002000,0x0f002000,0x08000000)");
+	rrac_send_66(r, 0x00002712, 0x0f001d76, 1); dump("delete 66(0x2712,0x0f001d76,1)");
+	rrac_send_6f(r, 6); dump("put_done 6f(6)");
+	unsigned char small[5] = { 'h', 'e', 'l', 'l', 'o' };
+	rrac_send_data(r, 0, 0x2712, 2, small, 5); dump("send_data new id0 type 0x2712 flags 2 'hello'");
+	unsigned char eight[8] = { 1, 2, 3, 4, 5, 6, 7, 8 };
+	rrac_send_data(r, 0x0f001d76, 0x2712, 0x40, eight, 8); dump("send_data update 0x0f001d76 flags 0x40 8 bytes");
+	static unsigned char big[0x2003];
+	for (size_t i = 0; i < sizeof(big); i++) big[i] = (unsigned char)(i * 7 + (i >> 8));
+	rrac_send_data(r, 0x0f001d76, 0x2712, 0x40, big, sizeof(big));
+	/* print only framing: header and each chunk header + trailing pad */
+	printf("big 0x2003 bytes, pattern (i*7+(i>>8)): total %zu bytes; header:", cap_len);
+	for (int i = 0; i < 12; i++) printf(" %02x", cap[i]);
+	size_t off = 12; 
+	while (off < cap_len) { unsigned sz = cap[off] | cap[off+1] << 8, st = cap[off+2] | cap[off+3] << 8; printf("\n\tchunk at %zu: size 0x%04x stuff 0x%04x", off, sz, st); off += 4 + ((sz + 3) & ~3u); }
+	printf("\n\tlast 4 bytes: %02x %02x %02x %02x\n", cap[cap_len-4], cap[cap_len-3], cap[cap_len-2], cap[cap_len-1]);
+	return 0;
+}

@@ -1,0 +1,105 @@
+# Syncd configuration — network sections (networking guide Phase 2).
+# Install as /etc/syncd/syncd.conf, or pass --config FILE to syncd.
+# Every value shown is the built-in default: with no file at all, a device
+# syncs over PPP and gets NO internet access.
+#
+# The network manager reads [network...]; the replication switches at the end
+# of this file are [services] and [services.sync]. Other sections are ignored.
+
+[network]
+enabled = true                  # master switch for everything below
+
+[network.ppp]
+address_pool = "192.168.131.0/24"
+addressing = "legacy"           # "legacy": ttyUSB0 -> 192.168.131.1 <-> .129 (the proven Jornada pair)
+                                # "pool":   lowest free pair, tty number ignored
+
+[network.forwarding]
+enabled = false                 # route the device's traffic to the upstream network
+masquerade = false              # NAT the device behind the host's upstream address (needs enabled)
+dns_forwarding = false          # answer the device's DNS queries (it is told to ask the host's PPP address)
+upstream_interface = "auto"     # "auto" = follow the IPv4 default route; or e.g. "wlan0"
+# dns_upstreams = "192.168.1.254"   # up to 3, comma separated; default: /etc/resolv.conf
+# dns_port = 5353               # local forwarder port (>= 1024); the next free port is used if busy
+restore_ip_forward = true       # put net.ipv4.ip_forward back to 0 if Syncd was the one that enabled it
+
+[network.firewall]
+manage_rules = true             # false: Syncd issues no nft/iptables command at all
+bridge_chain = "auto"           # iptables chain for the two accept rules a DROP-policy host needs:
+                                # "auto" (DOCKER-USER, else FORWARD, else none), "none", or a chain name
+table = "syncd"                 # name of the nftables table Syncd owns
+
+# Internet sharing for the Jornada = the three switches together:
+#   [network.forwarding]
+#   enabled = true
+#   masquerade = true
+#   dns_forwarding = true
+# (same as running:  syncd --net-share ...)
+
+# --- Replication switches (read by the `syncd sync ...` commands and, once it
+# lands, by the RRA replication engine). These are the GLOBAL switches: a
+# per-device preference (syncd sync enable|disable STREAM DEVICE) can turn a
+# stream off for one device, but can never turn on what is off here.
+
+[services]
+rra_enabled = true              # master switch for all replication
+
+[services.sync]
+automatic = false               # start replicating as soon as a device connects
+files = true                    # RRA type "File"
+contacts = true                 # RRA type "Contact"
+calendar = true                 # RRA type "Appointment"
+tasks = true                    # RRA type "Task"
+
+# ---------------------------------------------------------------------------
+# Public API and canonical store (docs/SYNCD_API.md)
+# ---------------------------------------------------------------------------
+[api]
+enabled = true                  # serve the JSON-RPC API on the socket below
+socket = "/run/synce-revisited/api.sock"
+socket_group = "syncd"          # members of this group may use the API without sudo
+                                # (create it once: sudo groupadd syncd; sudo usermod -aG syncd <you>)
+socket_mode = "0660"            # never world-accessible; "0600" = root only
+# admin_group = "sudo"          # members get admin rights (passwords, preferences); root always has them
+# read_group = ""               # members get read-only access
+
+[store]
+path = "/var/lib/syncd"         # SQLite index + content files; root-only
+conflict = "device"             # when both sides changed the same item:
+                                #   "device"    the device's version wins (default)
+                                #   "host"      the host's version wins
+                                #   "duplicate" keep both as separate items
+                                # the losing version is always kept in the item's history
+
+# ---------------------------------------------------------------------------
+# Sync engine (docs/SYNC_ENGINE.md): what a synchronization may change on the
+# DEVICE. Which streams run is [services.sync] above plus each device's own
+# preferences; which side wins a conflict is [store] conflict.
+# ---------------------------------------------------------------------------
+[sync]
+acknowledge = true              # once the store has safely kept a changed object, tell the device it is
+                                # in sync (it stops listing it as changed). Does not alter the object.
+push = false                    # send host-side creates and updates to the device
+push_deletes = false            # delete on the device what was deleted on the host
+push_pim = false                # with push: also write contacts, appointments and tasks.
+                                # Leave off until `rra-write pim-selftest` has passed.
+settle_seconds = 3              # wait this long after a device is ready before an automatic sync
+
+# ---------------------------------------------------------------------------
+# Embedded CalDAV / CardDAV server (docs/SYNCD_DAV.md)
+# Serves each synchronised device's calendar, task list and contacts from the
+# store above to any CalDAV/CardDAV client. Needs [api] enabled (it owns the
+# store). Off by default.
+# ---------------------------------------------------------------------------
+[services.dav]
+enabled = false                 # true: serve DAV
+bind = "127.0.0.1"              # this machine only. "0.0.0.0" (or one LAN address) lets
+                                # other machines connect; traffic is NOT encrypted then,
+                                # see "Serving the network" in docs/SYNCD_DAV.md
+port = 8008
+base_path = "/dav"              # where the service lives on that port
+auth = "basic"                  # "basic": user name + password from users_file
+                                # "none":  no login; only accepted with a loopback bind
+users_file = "/etc/syncd/dav-users"   # manage with: sudo syncd-dav-passwd add NAME
+realm = "Syncd"                 # name shown in the client's password prompt
+read_only = false               # true: clients can read but never change anything

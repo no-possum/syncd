@@ -1,0 +1,26 @@
+# Installed by synce-revisited's build (see CMakeLists.txt and
+# transport/ppp/ppp_link.c's ppp_link_open()) as
+# /etc/ppp/peers/synce-revisited.
+#
+# noauth and connect are pppd's "privileged" options: pppd only trusts them
+# on the command line when the real UID of the invoking process is 0. Since
+# syncd may now run unprivileged (see README.md's non-root operating mode),
+# these live here instead — pppd separately trusts a peers/options file
+# regardless of the invoking UID, but only if the file is root-owned and
+# not writable by group/other, which this install achieves the same way
+# the udev rules file does (installed by a root `cmake --install`, not
+# written at runtime by syncd itself).
+#
+# The genuinely per-session values (device path, addresses, linkname) are
+# NOT here — they're not privileged options, so they stay on pppd's actual
+# command line in ppp_link_open(), which invokes this file with
+# "call synce-revisited".
+noauth
+connect @SYNCE_LIBEXEC_DIR@/synce-serial-connect
+nodefaultroute
+local
+crtscts
+nodetach
+# The device never speaks IPv6; without this every session logs
+# "IPV6CP: timeout sending Config-Requests" and carries a dead negotiation.
+noipv6
