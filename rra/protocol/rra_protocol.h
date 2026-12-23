@@ -7,8 +7,8 @@
  * awaited (0x69 notifications, 0x65 negotiation requests) are folded into the
  * caller's inventory rather than dropped or treated as errors.
  */
-#ifndef SYNCE_REVISITED_RRA_PROTOCOL_H
-#define SYNCE_REVISITED_RRA_PROTOCOL_H
+#ifndef SYNCD_RRA_PROTOCOL_H
+#define SYNCD_RRA_PROTOCOL_H
 
 #include "rra_notify.h"
 #include "rra_types.h"
@@ -42,4 +42,4 @@ rra_status_t rra_subscribe_only(rra_session_t *s, const rra_type_table_t *table,
  * librra's rra-get-ids uses a 3 s idle window after subscribing. */
 rra_status_t rra_pump_events(rra_session_t *s, rra_inventory_t *inv, int idle_ms, int max_ms, bool *hit_max);
 
-#endif /* SYNCE_REVISITED_RRA_PROTOCOL_H */
+#endif /* SYNCD_RRA_PROTOCOL_H */

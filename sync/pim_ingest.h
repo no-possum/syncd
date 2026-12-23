@@ -12,8 +12,8 @@
  * A decode failure is not an ingest failure: the item is recorded with status
  * "failed" and the decoder's notes, and the raw capture is untouched.
  */
-#ifndef SYNCE_REVISITED_PIM_INGEST_H
-#define SYNCE_REVISITED_PIM_INGEST_H
+#ifndef SYNCD_PIM_INGEST_H
+#define SYNCD_PIM_INGEST_H
 
 #include "../canon/canon_store.h"
 #include "../pim/pim.h"
@@ -67,4 +67,4 @@ rra_status_t pim_ingest_load_tz_file(const char *path, pim_tz_t *tz);
 
 canon_kind_t pim_ingest_canon_kind(pim_kind_t kind);
 
-#endif /* SYNCE_REVISITED_PIM_INGEST_H */
+#endif /* SYNCD_PIM_INGEST_H */

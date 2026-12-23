@@ -11,8 +11,8 @@
  * arrays in test_rra_wire.c). Type ids, object ids and payloads are arbitrary
  * test values and are not claimed to resemble a real Jornada's.
  */
-#ifndef SYNCE_REVISITED_RRA_FAKE_DEVICE_H
-#define SYNCE_REVISITED_RRA_FAKE_DEVICE_H
+#ifndef SYNCD_RRA_FAKE_DEVICE_H
+#define SYNCD_RRA_FAKE_DEVICE_H
 
 #ifndef _DEFAULT_SOURCE
 #define _DEFAULT_SOURCE
@@ -473,4 +473,4 @@ static inline bool fd_saw_only_read_commands(const fake_device_t *d)
 	return true;
 }
 
-#endif /* SYNCE_REVISITED_RRA_FAKE_DEVICE_H */
+#endif /* SYNCD_RRA_FAKE_DEVICE_H */

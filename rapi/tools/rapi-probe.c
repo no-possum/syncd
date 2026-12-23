@@ -32,7 +32,7 @@
  * may or may not behave differently for modules (untested).
  *
  * Credentials for a password-protected device never go on argv: see
- * tool_creds.h (--password-fd N, $SYNCE_REVISITED_PASSWORD, or -W prompt,
+ * tool_creds.h (--password-fd N, $SYNCD_PASSWORD, or -W prompt,
  * plus -k KEY). Options may appear anywhere.
  */
 #define _DEFAULT_SOURCE

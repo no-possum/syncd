@@ -7,8 +7,8 @@
  * (rra_listener + a RAPI CeStartReplication issued by somebody else, or a
  * socketpair in a test) is none of its business.
  */
-#ifndef SYNCE_REVISITED_RRA_SESSION_H
-#define SYNCE_REVISITED_RRA_SESSION_H
+#ifndef SYNCD_RRA_SESSION_H
+#define SYNCD_RRA_SESSION_H
 
 #include "../rra_status.h"
 
@@ -95,4 +95,4 @@ void rra_session_set_write_policy(rra_session_t *s, const rra_write_policy_t *po
  * the session. There is no "goodbye" message in the historical protocol. */
 void rra_session_close(rra_session_t *s);
 
-#endif /* SYNCE_REVISITED_RRA_SESSION_H */
+#endif /* SYNCD_RRA_SESSION_H */

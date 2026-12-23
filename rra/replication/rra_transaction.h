@@ -13,8 +13,8 @@
  * rapi_session_t, only "the listener is ready, go". sync/rra_pull.c supplies
  * the RAPI-backed hook.
  */
-#ifndef SYNCE_REVISITED_RRA_TRANSACTION_H
-#define SYNCE_REVISITED_RRA_TRANSACTION_H
+#ifndef SYNCD_RRA_TRANSACTION_H
+#define SYNCD_RRA_TRANSACTION_H
 
 #include "../transport/rra_listener.h"
 #include "rra_read.h"
@@ -76,4 +76,4 @@ typedef rra_status_t (*rra_session_body_fn)(void *ctx, rra_session_t *session, r
 rra_status_t rra_transaction_run_body(const rra_endpoint_t *endpoint, rra_activate_fn activate, void *activate_ctx,
 	const rra_read_plan_t *plan, rra_session_body_fn body, void *body_ctx, rra_transaction_report_t *report);
 
-#endif /* SYNCE_REVISITED_RRA_TRANSACTION_H */
+#endif /* SYNCD_RRA_TRANSACTION_H */

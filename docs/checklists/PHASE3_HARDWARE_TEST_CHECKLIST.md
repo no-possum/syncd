@@ -16,7 +16,7 @@ Fixture assumed: Pi `m013` (Trixie arm64), Jornada 720 on `/dev/ttyUSB0`.
 
 ## 0. Build and tests
 
-    cd synce-revisited && mkdir -p build && cd build
+    cd syncd && mkdir -p build && cd build
     cmake .. && make -j4
     ctest --output-on-failure          # with no syncd running: three suites bind port 5679
 
@@ -35,7 +35,7 @@ First run of these on aarch64: a failure here is a build/port problem, not a Jor
 Expect, in this order:
 
 - [ ] `[/dev/ttyUSB0] session state: candidate`
-- [ ] pppd line unchanged: `spawning pppd: ... /dev/ttyUSB0 115200 192.168.131.1:192.168.131.129 ms-dns 192.168.131.1 linkname synce-revisited call synce-revisited`
+- [ ] pppd line unchanged: `spawning pppd: ... /dev/ttyUSB0 115200 192.168.131.1:192.168.131.129 ms-dns 192.168.131.1 linkname syncd call syncd`
 - [ ] `pppd running (pid N), local=192.168.131.1 remote=192.168.131.129 — waiting for IPCP to actually complete...`
 - [ ] `IPCP confirmed up.` then `session state: link-ready`
 - [ ] `waiting for the device to connect back (up to 60s)...` then `session state: dccm-wait`
@@ -44,7 +44,7 @@ Expect, in this order:
 - [ ] `connected.`, `session state: authenticated`
 - [ ] `network (ppp0): forwarding=off masquerade=off dns=off bridge=none`
 - [ ] `RAPI available: CE 3.0 build ...` (same as before)
-- [ ] `mounted read-write at /run/media/<you>/synce-{...}` and the files are browsable
+- [ ] `mounted read-write at /run/media/<you>/syncd-{...}` and the files are browsable
 - [ ] `session state: ready`
 - [ ] While connected, from a second terminal: `rapi-get-version 192.168.131.129` and one
       `rapi-cedb 192.168.131.129 ls` behave as before (RAPI behaviour unchanged).
@@ -95,7 +95,7 @@ the cloud container (no terminal). This part is the only test it gets.
 With the daemon running and the Jornada connected, send a second ATTACH for the same tty
 under a made-up device path:
 
-    sudo python3 -c "import socket; s=socket.socket(socket.AF_UNIX); s.connect('/run/synce-revisited/control.sock'); s.sendall(b'ATTACH /devices/fake/second /dev/ttyUSB0\n')"
+    sudo python3 -c "import socket; s=socket.socket(socket.AF_UNIX); s.connect('/run/syncd/control.sock'); s.sendall(b'ATTACH /devices/fake/second /dev/ttyUSB0\n')"
 
 - [ ] syncd logs `connectivity: /dev/ttyUSB0 already has a live link; not opening a second one`
       and `could not start a connection: adapter already has a live link`.

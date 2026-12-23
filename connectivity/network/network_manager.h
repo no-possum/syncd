@@ -31,8 +31,8 @@
  * Thread-safe: one internal mutex. network_manager_tick() is cheap and may be
  * called from every session's keepalive loop.
  */
-#ifndef SYNCE_REVISITED_NETWORK_MANAGER_H
-#define SYNCE_REVISITED_NETWORK_MANAGER_H
+#ifndef SYNCD_NETWORK_MANAGER_H
+#define SYNCD_NETWORK_MANAGER_H
 
 #include "address_allocator.h"
 #include "dns_forwarder.h"

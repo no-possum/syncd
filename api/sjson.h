@@ -11,8 +11,8 @@
  * Writer: appends to a growing buffer and always produces valid JSON; bytes
  * that are not valid UTF-8 in a string are written as U+FFFD.
  */
-#ifndef SYNCE_REVISITED_JSON_H
-#define SYNCE_REVISITED_JSON_H
+#ifndef SYNCD_JSON_H
+#define SYNCD_JSON_H
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -89,4 +89,4 @@ void sjson_kv_bool(sjson_out_t *o, const char *key, bool v);
 char *sjson_base64_encode(const uint8_t *data, size_t length);
 uint8_t *sjson_base64_decode(const char *text, size_t *length);
 
-#endif /* SYNCE_REVISITED_JSON_H */
+#endif /* SYNCD_JSON_H */

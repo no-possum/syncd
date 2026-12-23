@@ -10,8 +10,8 @@
  * (device names, paths, passwords) is well within that range; revisit if a
  * real device response ever needs full UTF-16 surrogate handling.
  */
-#ifndef SYNCE_REVISITED_WSTR_H
-#define SYNCE_REVISITED_WSTR_H
+#ifndef SYNCD_WSTR_H
+#define SYNCD_WSTR_H
 
 #include <stddef.h>
 #include <stdint.h>
@@ -36,4 +36,4 @@ char *wstr_to_utf8(const wchar16_t *utf16le, size_t count);
 
 void wstr_free(wchar16_t *s);
 
-#endif /* SYNCE_REVISITED_WSTR_H */
+#endif /* SYNCD_WSTR_H */

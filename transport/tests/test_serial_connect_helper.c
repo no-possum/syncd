@@ -75,10 +75,10 @@ static void test_wrong_input_rejected(const char *helper_path)
 
 int main(int argc, char **argv)
 {
-	/* Path to the built synce-serial-connect binary. CMake passes this as
-	 * $<TARGET_FILE:synce-serial-connect> (see CMakeLists.txt); falls back
+	/* Path to the built syncd-serial-connect binary. CMake passes this as
+	 * $<TARGET_FILE:syncd-serial-connect> (see CMakeLists.txt); falls back
 	 * to a same-directory relative path for a manual `gcc` build/run. */
-	const char *helper_path = argc > 1 ? argv[1] : "./synce-serial-connect";
+	const char *helper_path = argc > 1 ? argv[1] : "./syncd-serial-connect";
 
 	test_correct_handshake(helper_path);
 	test_wrong_input_rejected(helper_path);

@@ -44,8 +44,8 @@
  * The blocking calls are the same hardware-proven ones as before, in the
  * same order, with the same timeouts; one thread per device, as before.
  */
-#ifndef SYNCE_REVISITED_DEVICE_SESSION_H
-#define SYNCE_REVISITED_DEVICE_SESSION_H
+#ifndef SYNCD_DEVICE_SESSION_H
+#define SYNCD_DEVICE_SESSION_H
 
 #include "../connectivity/manager/connectivity_manager.h"
 #include "../identity/device_registry.h"
@@ -89,7 +89,7 @@ typedef struct {
 	device_session_state_t state;
 	const char *label;                       /* log prefix: the tty path, else the adapter id */
 	const char *adapter_id;                  /* as given in the candidate, may be NULL */
-	const synce_connection_t *connection;
+	const syncd_connection_t *connection;
 	const device_profile_t *profile;
 	dccm_control_conn_t *control;
 } device_session_info_t;
@@ -113,7 +113,7 @@ typedef struct {
 	bool fuse_mount_enabled;
 	bool fuse_read_write;
 	const char *rapi_fuse_path;
-	const char *mount_user;           /* mountpoint is /run/media/<mount_user>/synce-<pseudo_guid> */
+	const char *mount_user;           /* mountpoint is /run/media/<mount_user>/syncd-<pseudo_guid> */
 
 	/* Process-wide shutdown flag (may be NULL). */
 	const volatile sig_atomic_t *shutdown_requested;

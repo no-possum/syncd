@@ -9,8 +9,8 @@
  * Everything is converted to pim_civil_t fields with proleptic Gregorian
  * arithmetic, so years outside 1970..2038 are fine.
  */
-#ifndef SYNCE_REVISITED_PIM_TIME_H
-#define SYNCE_REVISITED_PIM_TIME_H
+#ifndef SYNCD_PIM_TIME_H
+#define SYNCD_PIM_TIME_H
 
 #include "pim_buf.h"
 
@@ -80,4 +80,4 @@ void pim_tz_id(const pim_tz_t *tz, char *out, size_t out_size);
  * no rule history). */
 void pim_tz_add_vtimezone(pim_buf_t *out, const pim_tz_t *tz);
 
-#endif /* SYNCE_REVISITED_PIM_TIME_H */
+#endif /* SYNCD_PIM_TIME_H */

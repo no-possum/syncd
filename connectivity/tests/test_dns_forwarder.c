@@ -407,7 +407,7 @@ static void test_malformed_and_overload(fake_upstream_t *b)
 
 static void test_discover_upstreams(void)
 {
-	const char *path = "/tmp/synce_test_resolv.conf";
+	const char *path = "/tmp/syncd_test_resolv.conf";
 	FILE *fp = fopen(path, "w");
 	assert(fp);
 	fprintf(fp, "# generated\nsearch lan\nnameserver 192.168.131.1\nnameserver 192.168.1.254\n"

@@ -5,7 +5,7 @@
  * lands in shell history. This helper replaces that with, in priority order:
  *
  *   1. --password-fd N         read from an already-open file descriptor
- *   2. $SYNCE_REVISITED_PASSWORD   (scrubbed from this process's environment
+ *   2. $SYNCD_PASSWORD   (scrubbed from this process's environment
  *                              once read)
  *   3. -W / --prompt-password  interactive no-echo prompt on the terminal
  *
@@ -29,15 +29,15 @@
  *     ...
  *     tool_creds_wipe(&creds);
  */
-#ifndef SYNCE_REVISITED_TOOL_CREDS_H
-#define SYNCE_REVISITED_TOOL_CREDS_H
+#ifndef SYNCD_TOOL_CREDS_H
+#define SYNCD_TOOL_CREDS_H
 
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
 #define TOOL_CREDS_MAX_PASSWORD 128
-#define TOOL_CREDS_ENV_VAR "SYNCE_REVISITED_PASSWORD"
+#define TOOL_CREDS_ENV_VAR "SYNCD_PASSWORD"
 
 typedef struct {
 	int password_fd;     /* -1 if --password-fd wasn't given */
@@ -82,4 +82,4 @@ void tool_creds_wipe(tool_creds_t *creds);
  * or reading failed. Exposed for tests/other tools. */
 bool tool_creds_prompt(char *out, size_t out_size);
 
-#endif /* SYNCE_REVISITED_TOOL_CREDS_H */
+#endif /* SYNCD_TOOL_CREDS_H */

@@ -95,7 +95,7 @@ ppp_session_result_t ppp_session_open(const ppp_config_t *cfg, ppp_session_t **o
 	}
 	if (pid == 0) {
 		execvp(pppd, argv);
-		fprintf(stderr, "synce-revisited: execvp(%s) failed: %s\n", pppd, strerror(errno));
+		fprintf(stderr, "syncd: execvp(%s) failed: %s\n", pppd, strerror(errno));
 		_exit(127);
 	}
 
@@ -138,7 +138,7 @@ ppp_session_result_t ppp_session_open(const ppp_config_t *cfg, ppp_session_t **o
 /* 1 = bindable, 0 = not yet, -1 = hard error (no point retrying). */
 static int probe_bind_once(const char *ip, uint16_t port)
 {
-	int fd = socket(AF_INET, SOCK_STREAM, 0);
+	int fd = socket(AF_INET, SOCK_STREAM | SOCK_CLOEXEC, 0);
 	if (fd < 0) {
 		sr_error("socket() failed while probing %s: %s", ip, strerror(errno));
 		return -1;

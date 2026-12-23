@@ -25,8 +25,8 @@
  * process then owns the one persistent RAPI session for as long as it's
  * mounted.
  */
-#ifndef SYNCE_REVISITED_FUSE_MOUNT_H
-#define SYNCE_REVISITED_FUSE_MOUNT_H
+#ifndef SYNCD_FUSE_MOUNT_H
+#define SYNCD_FUSE_MOUNT_H
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -116,4 +116,4 @@ const char *fuse_mount_path(const fuse_mount_t *mount);
  */
 void fuse_mount_stop(fuse_mount_t *mount);
 
-#endif /* SYNCE_REVISITED_FUSE_MOUNT_H */
+#endif /* SYNCD_FUSE_MOUNT_H */

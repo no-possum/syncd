@@ -5,7 +5,7 @@ import json
 import socket
 
 sock = socket.socket(socket.AF_UNIX)
-sock.connect("/run/synce-revisited/api.sock")
+sock.connect("/run/syncd/api.sock")
 lines = sock.makefile("rw", encoding="utf-8", newline="\n")
 
 

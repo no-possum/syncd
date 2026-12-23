@@ -6,8 +6,8 @@
  * beats pulling in OpenSSL for a daemon that otherwise links nothing but libc.
  * Tested against the FIPS vectors in rra/tests/test_rra_sha256.c.
  */
-#ifndef SYNCE_REVISITED_RRA_SHA256_H
-#define SYNCE_REVISITED_RRA_SHA256_H
+#ifndef SYNCD_RRA_SHA256_H
+#define SYNCD_RRA_SHA256_H
 
 #include <stddef.h>
 #include <stdint.h>
@@ -29,4 +29,4 @@ void rra_sha256_final(rra_sha256_t *ctx, uint8_t out[RRA_SHA256_SIZE]);
 /* One-shot, lowercase hex. */
 void rra_sha256_hex(const void *data, size_t len, char out[RRA_SHA256_HEX_SIZE]);
 
-#endif /* SYNCE_REVISITED_RRA_SHA256_H */
+#endif /* SYNCD_RRA_SHA256_H */

@@ -150,7 +150,7 @@ static fuse_mount_t *start_fuse_mount(const device_session_config_t *config, con
 	const char *device_ip, const char *pseudo_guid, const char *password, uint8_t pw_key)
 {
 	char mountpoint[512];
-	snprintf(mountpoint, sizeof(mountpoint), "/run/media/%s/synce-%s",
+	snprintf(mountpoint, sizeof(mountpoint), "/run/media/%s/syncd-%s",
 		config->mount_user ? config->mount_user : "root", pseudo_guid);
 
 	/* The same password/key already negotiated on the DCCM connection (and
@@ -237,7 +237,7 @@ static bool claim_device(session_t *s, const device_profile_t *profile)
 			return true;
 		case CONNECTIVITY_CLAIM_DUPLICATE: {
 			char held_on[96];
-			synce_connection_describe(&holder.connection, held_on, sizeof(held_on));
+			syncd_connection_describe(&holder.connection, held_on, sizeof(held_on));
 			sr_warning("[%s] device '%s' already has an active session on %s — keeping that one and "
 				"closing this connection (no automatic transport switching)",
 				s->label, profile->name, held_on);
@@ -317,7 +317,7 @@ device_session_result_t device_session_run(const device_session_config_t *config
 		set_state(s, DEVICE_SESSION_CLOSED);
 		return DEVICE_SESSION_FAILED;
 	}
-	const synce_connection_t *connection = connectivity_link_connection(s->link);
+	const syncd_connection_t *connection = connectivity_link_connection(s->link);
 	set_state(s, DEVICE_SESSION_CONNECTING);
 
 	long link_pid = connectivity_link_process_id(s->link);
@@ -326,7 +326,7 @@ device_session_result_t device_session_run(const device_session_config_t *config
 			label, link_pid, connection->local_ip, connection->remote_ip);
 	else
 		printf("[%s] %s link started, local=%s remote=%s — waiting for it to become ready...\n",
-			label, synce_transport_name(connection->type), connection->local_ip, connection->remote_ip);
+			label, syncd_transport_name(connection->type), connection->local_ip, connection->remote_ip);
 
 	/* The real confirmation, not just the grace period the provider already
 	 * applied — see ppp_link.h's citation of synce-device-manager.c's

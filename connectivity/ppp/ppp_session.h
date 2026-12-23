@@ -10,7 +10,7 @@
  * CLIENT/CLIENTSERVER handshake: callers hand it a fully-resolved ppp_config_t
  * (the USB-serial provider builds one from a tty; an IrCOMM provider will
  * build a different one). Static pppd options belong in a peers file named by
- * peer_name — see transport/ppp/synce-revisited.peers.in for why privileged
+ * peer_name — see transport/ppp/syncd.peers.in for why privileged
  * options (noauth, connect) must live there.
  *
  * Argument order on the pppd command line, when each field is set:
@@ -18,8 +18,8 @@
  *   call <peer> <extra...>
  * (identical to the previously hardware-proven ppp_link_open() invocation).
  */
-#ifndef SYNCE_REVISITED_PPP_SESSION_H
-#define SYNCE_REVISITED_PPP_SESSION_H
+#ifndef SYNCD_PPP_SESSION_H
+#define SYNCD_PPP_SESSION_H
 
 #include <stdbool.h>
 #include <stddef.h>

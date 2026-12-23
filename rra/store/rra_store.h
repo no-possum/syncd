@@ -21,8 +21,8 @@
  * components (anything else becomes '_'); the original strings are kept in
  * the metadata.
  */
-#ifndef SYNCE_REVISITED_RRA_STORE_H
-#define SYNCE_REVISITED_RRA_STORE_H
+#ifndef SYNCD_RRA_STORE_H
+#define SYNCD_RRA_STORE_H
 
 #include "../replication/rra_read.h"
 #include "rra_sha256.h"
@@ -84,4 +84,4 @@ void rra_store_datastore_dir(const rra_store_t *store, const char *datastore, ch
  * 3 = before the metadata rename. Never set outside tests. */
 extern int rra_store_fault_stage;
 
-#endif /* SYNCE_REVISITED_RRA_STORE_H */
+#endif /* SYNCD_RRA_STORE_H */

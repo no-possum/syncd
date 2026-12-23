@@ -19,7 +19,7 @@
  * databases, and it exercises Open + QueryValueEx at once:
  *   rapi-reg <ip> get HKLM 'Explorer\Database' TasksDatabase
  *
- * Credentials: --password-fd N / -W / $SYNCE_REVISITED_PASSWORD, -k KEY
+ * Credentials: --password-fd N / -W / $SYNCD_PASSWORD, -k KEY
  * (see tool_creds.h). Never on argv.
  */
 #ifndef _DEFAULT_SOURCE

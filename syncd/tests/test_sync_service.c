@@ -224,9 +224,9 @@ int main(void)
 		"[services.sync]\nautomatic = true\n[sync]\nacknowledge = true\npush = true\nsettle_seconds = 0\n", sock, dir);
 	write_file(conf, text, 0600);
 	/* stands in for the syncd binary cli.run executes: shows its arguments and environment */
-	write_file(script, "#!/bin/sh\necho \"args: $*\"\necho \"api=$SYNCD_API_SOCKET secret=${SYNCE_REVISITED_PASSWORD:-none}\"\n"
+	write_file(script, "#!/bin/sh\necho \"args: $*\"\necho \"api=$SYNCD_API_SOCKET secret=${SYNCD_PASSWORD:-none}\"\n"
 		"echo oops >&2\nexit 3\n", 0700);
-	setenv("SYNCE_REVISITED_PASSWORD", "must-not-leak", 1);
+	setenv("SYNCD_PASSWORD", "must-not-leak", 1);
 
 	/* the service refuses to start without the API (no store) */
 	assert(!sync_service_start(dir, conf));

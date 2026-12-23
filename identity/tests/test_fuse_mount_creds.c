@@ -15,10 +15,10 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-#define FAKE "/tmp/synce_test_fake_rapi_fuse.sh"
-#define ARGS "/tmp/synce_test_fake_rapi_fuse.args"
-#define CREDS "/tmp/synce_test_fake_rapi_fuse.creds"
-#define MNT "/tmp/synce_test_fuse_mnt"
+#define FAKE "/tmp/syncd_test_fake_rapi_fuse.sh"
+#define ARGS "/tmp/syncd_test_fake_rapi_fuse.args"
+#define CREDS "/tmp/syncd_test_fake_rapi_fuse.creds"
+#define MNT "/tmp/syncd_test_fuse_mnt"
 
 static void write_fake(void)
 {

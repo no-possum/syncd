@@ -56,7 +56,7 @@ tasks = true                    # RRA type "Task"
 # ---------------------------------------------------------------------------
 [api]
 enabled = true                  # serve the JSON-RPC API on the socket below
-socket = "/run/synce-revisited/api.sock"
+socket = "/run/syncd/api.sock"
 socket_group = "syncd"          # members of this group may use the API without sudo
                                 # (create it once: sudo groupadd syncd; sudo usermod -aG syncd <you>)
 socket_mode = "0660"            # never world-accessible; "0600" = root only

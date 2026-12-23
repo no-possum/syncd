@@ -168,7 +168,7 @@ fuse_mount_t *fuse_mount_start(const char *rapi_fuse_path, const char *device_ip
 		argv[n] = NULL;
 
 		execv(rapi_fuse_path, (char *const *)argv);
-		fprintf(stderr, "synce-revisited: execv(%s) failed: %s\n", rapi_fuse_path, strerror(errno));
+		fprintf(stderr, "syncd: execv(%s) failed: %s\n", rapi_fuse_path, strerror(errno));
 		_exit(127);
 	}
 

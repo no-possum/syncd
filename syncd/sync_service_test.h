@@ -1,6 +1,6 @@
 /* sync_service_test.h -- test seam of the sync service (see sync_service.h). */
-#ifndef SYNCE_REVISITED_SYNC_SERVICE_TEST_H
-#define SYNCE_REVISITED_SYNC_SERVICE_TEST_H
+#ifndef SYNCD_SYNC_SERVICE_TEST_H
+#define SYNCD_SYNC_SERVICE_TEST_H
 
 #include "../sync/sync_engine.h"
 

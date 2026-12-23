@@ -1,0 +1,41 @@
+# syncd: Windows CE / Pocket PC sync daemon (device link, store, CalDAV/CardDAV)
+#
+# Install:   sudo cp syncd.service /etc/systemd/system/
+#            sudo systemctl daemon-reload
+#            sudo systemctl enable --now syncd
+# Logs:      journalctl -u syncd -f
+# Config:    /etc/syncd/syncd.conf   (restart after a change: sudo systemctl restart syncd)
+#
+# --daemon keeps running in the foreground (it does not fork), so Type=simple is right.
+# Device profiles and cached device passwords live in /var/lib/syncd/devices whether the daemon is
+# started by this unit or by `sudo syncd --daemon`. If you used an older build, read "Profile
+# directory" in syncd-systemd.md before the first start.
+
+[Unit]
+Description=syncd - Windows CE device sync daemon
+After=local-fs.target systemd-udevd.service
+Wants=systemd-udevd.service
+# at most 5 starts in a minute; after that systemd stops trying and `systemctl status syncd` says why
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=simple
+ExecStart=/usr/local/sbin/syncd --daemon
+# Created fresh on every start and removed on stop, so a crash cannot leave a stale socket
+# behind. The daemon puts control.sock and api.sock here.
+RuntimeDirectory=syncd
+RuntimeDirectoryMode=0755
+RuntimeDirectoryPreserve=no
+
+# Shutdown order matters: SIGTERM goes to the daemon alone, which stops pppd, removes its
+# firewall rules and closes the device connection; only after the timeout is anything killed.
+KillMode=mixed
+KillSignal=SIGTERM
+TimeoutStopSec=30
+
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

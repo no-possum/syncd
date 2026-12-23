@@ -1,4 +1,4 @@
-# SynCE Revisited
+# Syncd
 
 A from-scratch rewrite of the SynCE RAPI/DCCM protocol stack for modern
 Linux, targeting legacy (pre-WM5, CE3/HPC2000-class) Windows CE devices —

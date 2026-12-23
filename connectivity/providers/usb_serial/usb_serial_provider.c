@@ -13,7 +13,7 @@
 /* The peers file this project installs as /etc/ppp/peers/<name>; CMake bakes
  * the name in so it is spelled in exactly one place (see CMakeLists.txt). */
 #ifndef USB_SERIAL_PEER_NAME
-#define USB_SERIAL_PEER_NAME "synce-revisited"
+#define USB_SERIAL_PEER_NAME "syncd"
 #endif
 
 static const char *basename_of(const char *path)
@@ -50,13 +50,13 @@ void usb_serial_config_defaults(usb_serial_config_t *c)
 {
 	memset(c, 0, sizeof(*c));
 	c->base_network = USB_SERIAL_DEFAULT_BASE_NETWORK;
-	c->link_name = "synce-revisited";
+	c->link_name = "syncd";
 	c->peer_name = USB_SERIAL_PEER_NAME;
 	c->speed = "115200";
 	c->grace_period_seconds = 3;
 }
 
-static connectivity_open_result_t usb_open(void *vctx, const connectivity_target_t *target, synce_connection_t *out)
+static connectivity_open_result_t usb_open(void *vctx, const connectivity_target_t *target, syncd_connection_t *out)
 {
 	usb_serial_config_t defaults;
 	usb_serial_config_defaults(&defaults);
@@ -116,7 +116,7 @@ static connectivity_open_result_t usb_open(void *vctx, const connectivity_target
 		return CONNECTIVITY_OPEN_SPAWN_FAILED;
 	}
 
-	out->type = SYNCE_TRANSPORT_USB_SERIAL;
+	out->type = SYNCD_TRANSPORT_USB_SERIAL;
 	snprintf(out->provider_id, sizeof(out->provider_id), "%s", USB_SERIAL_PROVIDER_NAME);
 	snprintf(out->adapter_id, sizeof(out->adapter_id), "%s",
 		target->adapter_id ? target->adapter_id : target->device_path);
@@ -128,7 +128,7 @@ static connectivity_open_result_t usb_open(void *vctx, const connectivity_target
 	return CONNECTIVITY_OPEN_OK;
 }
 
-static bool usb_wait_ready(void *ctx, synce_connection_t *conn, int timeout_seconds)
+static bool usb_wait_ready(void *ctx, syncd_connection_t *conn, int timeout_seconds)
 {
 	(void)ctx;
 	ppp_session_t *s = conn->provider_context;
@@ -139,13 +139,13 @@ static bool usb_wait_ready(void *ctx, synce_connection_t *conn, int timeout_seco
 	return true;
 }
 
-static bool usb_is_alive(void *ctx, synce_connection_t *conn)
+static bool usb_is_alive(void *ctx, syncd_connection_t *conn)
 {
 	(void)ctx;
 	return ppp_session_is_alive(conn->provider_context);
 }
 
-static void usb_close(void *ctx, synce_connection_t *conn)
+static void usb_close(void *ctx, syncd_connection_t *conn)
 {
 	(void)ctx;
 	ppp_session_close(conn->provider_context);
@@ -161,7 +161,7 @@ static int usb_address_slot_hint(void *ctx, const connectivity_target_t *target)
 	return usb_serial_devnum(target->device_path);
 }
 
-static long usb_process_id(void *ctx, const synce_connection_t *conn)
+static long usb_process_id(void *ctx, const syncd_connection_t *conn)
 {
 	(void)ctx;
 	return conn && conn->provider_context ? (long)ppp_session_pid(conn->provider_context) : -1;
@@ -169,7 +169,7 @@ static long usb_process_id(void *ctx, const synce_connection_t *conn)
 
 static const connectivity_provider_ops_t g_ops = {
 	.name = USB_SERIAL_PROVIDER_NAME,
-	.transport = SYNCE_TRANSPORT_USB_SERIAL,
+	.transport = SYNCD_TRANSPORT_USB_SERIAL,
 	.capabilities = CONNECTIVITY_CAP_HAS_TTY | CONNECTIVITY_CAP_PPP_LINK | CONNECTIVITY_CAP_NEEDS_CONNECT_HELPER,
 	.open = usb_open,
 	.wait_ready = usb_wait_ready,

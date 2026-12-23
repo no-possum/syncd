@@ -9,8 +9,8 @@
  * A front end owns one api_conn_t per connected caller, fills in who the
  * caller is, and passes each request line to syncd_api_handle().
  */
-#ifndef SYNCE_REVISITED_API_CORE_H
-#define SYNCE_REVISITED_API_CORE_H
+#ifndef SYNCD_API_CORE_H
+#define SYNCD_API_CORE_H
 
 #include "../store/syncd_store.h"
 #include "api_config.h"
@@ -108,4 +108,4 @@ void syncd_api_add_capability(syncd_api_t *api, const char *capability);
  * emits store.changed for the collection with its current sequence number. */
 void syncd_api_notify_store_changed(syncd_api_t *api, int64_t collection);
 
-#endif /* SYNCE_REVISITED_API_CORE_H */
+#endif /* SYNCD_API_CORE_H */

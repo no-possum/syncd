@@ -6,8 +6,8 @@
  * and payload, however TCP fragments them), so it carries its own helpers.
  * Deadlines are absolute CLOCK_MONOTONIC milliseconds from rra_now_ms().
  */
-#ifndef SYNCE_REVISITED_RRA_IO_H
-#define SYNCE_REVISITED_RRA_IO_H
+#ifndef SYNCD_RRA_IO_H
+#define SYNCD_RRA_IO_H
 
 #include "../rra_status.h"
 
@@ -33,4 +33,4 @@ rra_status_t rra_io_wait_readable(int fd, int64_t deadline_ms);
 /* Waits until one of two fds is readable. *which = 0 or 1 (fd_a wins a tie). */
 rra_status_t rra_io_wait_readable2(int fd_a, int fd_b, int64_t deadline_ms, int *which);
 
-#endif /* SYNCE_REVISITED_RRA_IO_H */
+#endif /* SYNCD_RRA_IO_H */

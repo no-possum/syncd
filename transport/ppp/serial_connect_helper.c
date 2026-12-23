@@ -1,5 +1,5 @@
 /*
- * synce-serial-connect — pppd's "connect" program for a CE3/HPC2000-class
+ * syncd-serial-connect — pppd's "connect" program for a CE3/HPC2000-class
  * device's serial link.
  *
  * From-scratch reimplementation of synce-serial-chat.c, confirmed to be
@@ -31,14 +31,14 @@ int main(int argc, char **argv)
 {
 	if (argc != 1) {
 		fprintf(stderr,
-			"%s: pppd's connect program for a SynCE-Revisited serial link. "
+			"%s: pppd's connect program for a Syncd serial link. "
 			"Expects to read '%s' on stdin and replies '%s' on stdout. "
 			"Takes no arguments.\n",
 			argv[0], kExpected, kReply);
 		return 1;
 	}
 
-	openlog("synce-serial-connect", 0, LOG_DAEMON);
+	openlog("syncd-serial-connect", 0, LOG_DAEMON);
 
 	char buffer[EXPECTED_SIZE + 1];
 	memset(buffer, 0, sizeof(buffer));

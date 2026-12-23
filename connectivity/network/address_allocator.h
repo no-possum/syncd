@@ -43,8 +43,8 @@
  * address_allocator_host_overlap() is offered separately so the caller can
  * WARN when a real LAN overlaps the pool.
  */
-#ifndef SYNCE_REVISITED_ADDRESS_ALLOCATOR_H
-#define SYNCE_REVISITED_ADDRESS_ALLOCATOR_H
+#ifndef SYNCD_ADDRESS_ALLOCATOR_H
+#define SYNCD_ADDRESS_ALLOCATOR_H
 
 #include <stdbool.h>
 #include <stddef.h>

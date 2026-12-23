@@ -23,15 +23,14 @@
  * the same device or silently overwritten.
  *
  * Storage: one flat `key=value` text file per device, directory supplied by
- * the caller (this module doesn't resolve ~/.synce-revisited or similar
- * itself — keeping it a pure, testable store; whatever wires up syncd picks
- * the real path). Deliberately plaintext, matching the original's apparent
+ * the caller (this module is a pure, testable store and picks no location of
+ * its own; the default path rule lives in profile_dir.h). Deliberately plaintext, matching the original's apparent
  * lack of password encryption at rest — files are written with 0600
  * permissions as the one hardening step taken here; further hardening
  * (actual encryption at rest) is a documented gap, not an oversight.
  */
-#ifndef SYNCE_REVISITED_DEVICE_REGISTRY_H
-#define SYNCE_REVISITED_DEVICE_REGISTRY_H
+#ifndef SYNCD_DEVICE_REGISTRY_H
+#define SYNCD_DEVICE_REGISTRY_H
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -59,7 +58,7 @@ typedef struct {
 	 * (a profile written before Phase 3, or a transport without that notion —
 	 * an IrDA or native-netdev link has no tty, for instance). Appended at the
 	 * end of the struct so existing positional users are unaffected. */
-	char last_transport[32];     /* synce_transport_name(): "usb-serial", "irda-ircomm", ... */
+	char last_transport[32];     /* syncd_transport_name(): "usb-serial", "irda-ircomm", ... */
 	char last_provider[64];      /* connectivity provider that carried the link */
 	char last_interface[32];     /* netdev that carried it, e.g. "ppp0" */
 	char last_adapter[128];      /* physical adapter id (udev DEVPATH, or the tty when unknown) */
@@ -126,4 +125,4 @@ bool device_registry_remove(const char *profile_dir, const char *name);
 void device_registry_sidecar_path(const char *profile_dir, const char *name, const char *extension, char *out,
 	size_t out_size);
 
-#endif /* SYNCE_REVISITED_DEVICE_REGISTRY_H */
+#endif /* SYNCD_DEVICE_REGISTRY_H */

@@ -35,7 +35,7 @@
  * opens ITS OWN port-990 RAPI session to that device, exactly like rapi-reg
  * and rapi-cedb do. Concurrent RAPI sessions are confirmed on real hardware
  * (see syncd/main.c). The device password comes from the device registry's
- * cache (or --password-fd / $SYNCE_REVISITED_PASSWORD / -W), the XOR key from
+ * cache (or --password-fd / $SYNCD_PASSWORD / -W), the XOR key from
  * the live session. With no syncd running, `--ip IP [-k KEY]` talks to a
  * device directly.
  *
@@ -51,6 +51,7 @@
 #include "syncd_cli.h"
 
 #include "../identity/device_registry.h"
+#include "../identity/profile_dir.h"
 #include "../identity/session_directory.h"
 #include "../rapi/ops/registry_ops.h"
 #include "../rapi/ops/system_ops.h"
@@ -61,7 +62,7 @@
 #include "../sync/partnership.h"
 #include "../sync/sync_prefs.h"
 #include "../syncd/control_server.h"
-#include "../udev/synce_control_socket.h"
+#include "../udev/syncd_control_socket.h"
 #include "../api/sjson.h"
 #include "../client/syncd_client.h"
 
@@ -79,7 +80,6 @@
 
 #define MAX_DEVICES 64
 #define MAX_POSITIONALS 8
-#define SYSTEM_PROFILE_DIR "/var/lib/synce-revisited/devices"
 #define KEY_SYNC_OBJECTS "Windows CE Services\\Synchronization\\Objects"
 #define KEY_CE_SERVICES "Software\\Microsoft\\Windows CE Services"
 
@@ -169,19 +169,14 @@ static void usage(FILE *out)
 		"Without sudo, commands go through the running syncd's API (group \"syncd\"). Commands that\n"
 		"change the device or the host's records need the API's admin role.\n"
 		"  %s\n",
-		SYNC_PREFS_DEFAULT_CONFIG_PATH, SYNCE_CONTROL_SOCKET_DEFAULT, SYNCD_CLIENT_DEFAULT_SOCKET, tool_creds_usage());
+		SYNC_PREFS_DEFAULT_CONFIG_PATH, SYNCD_CONTROL_SOCKET_DEFAULT, SYNCD_CLIENT_DEFAULT_SOCKET, tool_creds_usage());
 }
 
 static void default_profile_dir(char *out, size_t out_size)
 {
-	/* Same rule as syncd/main.c's default_profile_dir(). Only used when no
-	 * syncd is running to tell us where its registry is. */
-	const char *home = getenv("HOME");
-	const char *sudo_user = getenv("SUDO_USER");
-	if (home && home[0] && (geteuid() != 0 || (sudo_user && sudo_user[0])))
-		snprintf(out, out_size, "%s/.synce-revisited/devices", home);
-	else
-		snprintf(out, out_size, "%s", SYSTEM_PROFILE_DIR);
+	/* The same rule as the daemon's (identity/profile_dir.h). Only used when no syncd is running
+	 * to tell us where its registry is. */
+	profile_dir_default(geteuid() == 0, getenv("HOME"), out, out_size);
 }
 
 static void format_age(time_t then, char *out, size_t out_size)
@@ -1904,7 +1899,7 @@ int syncd_cli_main(int argc, char **argv)
 {
 	cli_t cli;
 	memset(&cli, 0, sizeof(cli));
-	cli.socket_path = SYNCE_CONTROL_SOCKET_DEFAULT;
+	cli.socket_path = SYNCD_CONTROL_SOCKET_DEFAULT;
 	tool_creds_init(&cli.creds);
 
 	if (!parse_args(&cli, argc, argv)) {

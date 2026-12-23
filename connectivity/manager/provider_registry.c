@@ -39,7 +39,7 @@ const connectivity_provider_t *connectivity_registry_find(const char *name)
 	return NULL;
 }
 
-const connectivity_provider_t *connectivity_registry_find_by_transport(synce_transport_type_t transport)
+const connectivity_provider_t *connectivity_registry_find_by_transport(syncd_transport_type_t transport)
 {
 	for (size_t i = 0; i < g_count; i++)
 		if (g_providers[i].ops->transport == transport)

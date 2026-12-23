@@ -13,8 +13,8 @@
  * NOT KNOWN: where a modification time travels (the payload has none), and
  * whether the Jornada accepts the same layout when the HOST writes a file.
  */
-#ifndef SYNCE_REVISITED_RRA_FILE_OBJECT_H
-#define SYNCE_REVISITED_RRA_FILE_OBJECT_H
+#ifndef SYNCD_RRA_FILE_OBJECT_H
+#define SYNCD_RRA_FILE_OBJECT_H
 
 #include "../rra_status.h"
 
@@ -48,4 +48,4 @@ bool rra_file_object_path_ok(const char *relative_path_utf8);
 rra_status_t rra_file_object_encode(uint32_t attributes, const char *relative_path_utf8, const uint8_t *content,
 	size_t content_length, uint8_t **out, size_t *out_length);
 
-#endif /* SYNCE_REVISITED_RRA_FILE_OBJECT_H */
+#endif /* SYNCD_RRA_FILE_OBJECT_H */

@@ -15,24 +15,24 @@
  *  - Device identity is NOT here: a nickname or TTY is not an identity. The
  *    registry's pseudo-GUID/partnership data stays authoritative.
  */
-#ifndef SYNCE_REVISITED_CONNECTION_H
-#define SYNCE_REVISITED_CONNECTION_H
+#ifndef SYNCD_CONNECTION_H
+#define SYNCD_CONNECTION_H
 
 #include <stdbool.h>
 #include <stddef.h>
 
 typedef enum {
-	SYNCE_TRANSPORT_UNKNOWN = 0,
-	SYNCE_TRANSPORT_USB_SERIAL,
-	SYNCE_TRANSPORT_SERIAL,
-	SYNCE_TRANSPORT_IRDA_IRCOMM, /* reserved: IrDA is scaffolded, not implemented */
-	SYNCE_TRANSPORT_IRDA_IRNET,  /* reserved */
-	SYNCE_TRANSPORT_IRDA_IRLAN,  /* reserved */
-	SYNCE_TRANSPORT_IP,
-} synce_transport_type_t;
+	SYNCD_TRANSPORT_UNKNOWN = 0,
+	SYNCD_TRANSPORT_USB_SERIAL,
+	SYNCD_TRANSPORT_SERIAL,
+	SYNCD_TRANSPORT_IRDA_IRCOMM, /* reserved: IrDA is scaffolded, not implemented */
+	SYNCD_TRANSPORT_IRDA_IRNET,  /* reserved */
+	SYNCD_TRANSPORT_IRDA_IRLAN,  /* reserved */
+	SYNCD_TRANSPORT_IP,
+} syncd_transport_type_t;
 
-typedef struct synce_connection {
-	synce_transport_type_t type;
+typedef struct syncd_connection {
+	syncd_transport_type_t type;
 	char provider_id[64];     /* registry name of the provider that owns this connection */
 	char adapter_id[128];     /* physical adapter (e.g. the tty or a USB path); informational */
 	char interface_name[32];  /* netdev carrying the link, e.g. "ppp0"; set once ready */
@@ -41,12 +41,12 @@ typedef struct synce_connection {
 	char remote_ip[46];       /* device side; RAPI connects here */
 	bool has_ip;              /* link verified up and addresses installed */
 	void *provider_context;   /* owned by the provider; opaque to everyone else */
-} synce_connection_t;
+} syncd_connection_t;
 
-const char *synce_transport_name(synce_transport_type_t type);
+const char *syncd_transport_name(syncd_transport_type_t type);
 
 /* Short human/registry-friendly description, e.g. "usb-serial:/dev/ttyUSB0".
  * Suitable for device_profile_t.transport_hint. Always NUL-terminates. */
-void synce_connection_describe(const synce_connection_t *conn, char *out, size_t out_size);
+void syncd_connection_describe(const syncd_connection_t *conn, char *out, size_t out_size);
 
 #endif

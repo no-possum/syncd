@@ -17,8 +17,8 @@
  * session_directory_offer_password() lives in the entry only until the
  * session thread takes it, and is zeroed on take, on timeout and on remove.
  */
-#ifndef SYNCE_REVISITED_SESSION_DIRECTORY_H
-#define SYNCE_REVISITED_SESSION_DIRECTORY_H
+#ifndef SYNCD_SESSION_DIRECTORY_H
+#define SYNCD_SESSION_DIRECTORY_H
 
 #include "device_registry.h"
 
@@ -99,4 +99,4 @@ bool session_directory_take_password(const char *id, char *out, size_t out_size)
  * waking the offerer. `result` is ACCEPTED, REJECTED or FAILED. */
 void session_directory_password_verdict(const char *id, session_pw_result_t result);
 
-#endif /* SYNCE_REVISITED_SESSION_DIRECTORY_H */
+#endif /* SYNCD_SESSION_DIRECTORY_H */

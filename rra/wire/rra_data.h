@@ -20,8 +20,8 @@
  * session->write_policy.allow_put is set: writing an object to the device is
  * how the historical protocol creates and updates records.
  */
-#ifndef SYNCE_REVISITED_RRA_DATA_H
-#define SYNCE_REVISITED_RRA_DATA_H
+#ifndef SYNCD_RRA_DATA_H
+#define SYNCD_RRA_DATA_H
 
 #include "../session/rra_session.h"
 
@@ -77,4 +77,4 @@ rra_status_t rra_data_recv_body(rra_session_t *s, int64_t deadline_ms, uint8_t *
 rra_status_t rra_data_send_object(rra_session_t *s, uint32_t object_id, uint32_t type_id, uint32_t flags,
 	const uint8_t *payload, size_t length);
 
-#endif /* SYNCE_REVISITED_RRA_DATA_H */
+#endif /* SYNCD_RRA_DATA_H */

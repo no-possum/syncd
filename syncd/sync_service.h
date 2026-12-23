@@ -31,8 +31,8 @@
  * Needs the public API runtime (for the store). Without a store the service
  * does not start and nothing is synchronized.
  */
-#ifndef SYNCE_REVISITED_SYNC_SERVICE_H
-#define SYNCE_REVISITED_SYNC_SERVICE_H
+#ifndef SYNCD_SYNC_SERVICE_H
+#define SYNCD_SYNC_SERVICE_H
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -80,4 +80,4 @@ sync_request_result_t sync_service_request(const char *device, bool full, const 
 struct sync_service_test_hooks;
 void sync_service_set_test_hooks(const struct sync_service_test_hooks *hooks);
 
-#endif /* SYNCE_REVISITED_SYNC_SERVICE_H */
+#endif /* SYNCD_SYNC_SERVICE_H */

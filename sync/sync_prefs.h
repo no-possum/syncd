@@ -37,8 +37,8 @@
  *     sync_prefs_rra_type_enabled(profile_dir, config_path, device_name, "File")
  * RRA types this table does not know (Inbox, Ink, Favorite, ...) are OFF.
  */
-#ifndef SYNCE_REVISITED_SYNC_PREFS_H
-#define SYNCE_REVISITED_SYNC_PREFS_H
+#ifndef SYNCD_SYNC_PREFS_H
+#define SYNCD_SYNC_PREFS_H
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -127,4 +127,4 @@ bool sync_prefs_stream_enabled(const char *profile_dir, const char *config_path,
 bool sync_prefs_rra_type_enabled(const char *profile_dir, const char *config_path, const char *device_name,
 	const char *rra_type_name);
 
-#endif /* SYNCE_REVISITED_SYNC_PREFS_H */
+#endif /* SYNCD_SYNC_PREFS_H */

@@ -63,7 +63,7 @@
  *   delete-db     needs --confirm-name with the database's exact name, as a
  *                 guard against deleting the wrong OID.
  *
- * Credentials: --password-fd N / -W / $SYNCE_REVISITED_PASSWORD, plus -k KEY
+ * Credentials: --password-fd N / -W / $SYNCD_PASSWORD, plus -k KEY
  * (see tool_creds.h). Never on argv.
  *
  * PRIVACY: databases hold contacts, calendar, mail, tasks. `dump-all` writes

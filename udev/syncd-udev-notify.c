@@ -1,5 +1,5 @@
 /*
- * synce-udev-notify — the RUN+= target for 85-synce-revisited.rules.
+ * syncd-udev-notify — the RUN+= target for 85-syncd.rules.
  *
  * Reads $ACTION/$DEVPATH/$DEVNAME straight from udev's own environment —
  * exactly how the original SynCE's udev-synce-serial.in read os.environ, no
@@ -22,7 +22,7 @@
  * their output too (see synce-udev-serial.in's `logger -p daemon.info`).
  */
 #define _DEFAULT_SOURCE
-#include "synce_control_socket.h"
+#include "syncd_control_socket.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -79,7 +79,7 @@ static int connect_with_timeout(const char *path, int timeout_ms)
 
 int main(void)
 {
-	openlog("synce-udev-notify", LOG_PID, LOG_DAEMON);
+	openlog("syncd-udev-notify", LOG_PID, LOG_DAEMON);
 
 	const char *action = getenv("ACTION");
 	const char *devpath = getenv("DEVPATH");
@@ -101,17 +101,17 @@ int main(void)
 	} else if (strcmp(action, "remove") == 0) {
 		snprintf(line, sizeof(line), "REMOVE %s\n", devpath);
 	} else {
-		/* Rule also matches on bare ENV{synce_revisited}=="serial" with no
-		 * ACTION filter (see 85-synce-revisited.rules.in's own comment on
+		/* Rule also matches on bare ENV{syncd}=="serial" with no
+		 * ACTION filter (see 85-syncd.rules.in's own comment on
 		 * why), so something other than add/remove (e.g. "change") can
 		 * reach here. Nothing for us to do with those yet. */
 		return 0;
 	}
 
-	int fd = connect_with_timeout(SYNCE_CONTROL_SOCKET_DEFAULT, CONNECT_TIMEOUT_MS);
+	int fd = connect_with_timeout(SYNCD_CONTROL_SOCKET_DEFAULT, CONNECT_TIMEOUT_MS);
 	if (fd < 0) {
 		syslog(LOG_WARNING, "could not reach syncd control socket at %s (is the daemon running?)",
-			SYNCE_CONTROL_SOCKET_DEFAULT);
+			SYNCD_CONTROL_SOCKET_DEFAULT);
 		return 1;
 	}
 

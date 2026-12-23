@@ -2,7 +2,7 @@
  * provider.h — what a connectivity provider is.
  *
  * A provider establishes ONE kind of physical/logical link to a device and
- * reports it as a synce_connection_t. It does not implement DCCM, RAPI, RRA,
+ * reports it as a syncd_connection_t. It does not implement DCCM, RAPI, RRA,
  * identity or NAT: those consume the connection it produces.
  *
  * Contract:
@@ -24,8 +24,8 @@
  * `ctx` is whatever the provider was registered with (its configuration);
  * providers must not retain pointers into it past a call unless they copy.
  */
-#ifndef SYNCE_REVISITED_PROVIDER_H
-#define SYNCE_REVISITED_PROVIDER_H
+#ifndef SYNCD_PROVIDER_H
+#define SYNCD_PROVIDER_H
 
 #include "../connection.h"
 
@@ -57,12 +57,12 @@ typedef struct {
 
 typedef struct connectivity_provider_ops {
 	const char *name;
-	synce_transport_type_t transport;
+	syncd_transport_type_t transport;
 	unsigned capabilities;
-	connectivity_open_result_t (*open)(void *ctx, const connectivity_target_t *target, synce_connection_t *out);
-	bool (*wait_ready)(void *ctx, synce_connection_t *conn, int timeout_seconds);
-	bool (*is_alive)(void *ctx, synce_connection_t *conn);
-	void (*close)(void *ctx, synce_connection_t *conn);
+	connectivity_open_result_t (*open)(void *ctx, const connectivity_target_t *target, syncd_connection_t *out);
+	bool (*wait_ready)(void *ctx, syncd_connection_t *conn, int timeout_seconds);
+	bool (*is_alive)(void *ctx, syncd_connection_t *conn);
+	void (*close)(void *ctx, syncd_connection_t *conn);
 
 	/* Optional (may be NULL), added in Phase 3 for the connectivity manager.
 	 *
@@ -73,7 +73,7 @@ typedef struct connectivity_provider_ops {
 	 * process_id(): pid of the helper process carrying the link (pppd), or
 	 * -1 when there is none. Diagnostics only. */
 	int (*address_slot_hint)(void *ctx, const connectivity_target_t *target);
-	long (*process_id)(void *ctx, const synce_connection_t *conn);
+	long (*process_id)(void *ctx, const syncd_connection_t *conn);
 } connectivity_provider_ops_t;
 
 typedef struct {

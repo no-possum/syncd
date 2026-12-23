@@ -3,8 +3,8 @@
  * UTF-16LE and code-page input to UTF-8, RFC 5545 / RFC 2426 value escaping
  * and content-line folding.
  */
-#ifndef SYNCE_REVISITED_PIM_BUF_H
-#define SYNCE_REVISITED_PIM_BUF_H
+#ifndef SYNCD_PIM_BUF_H
+#define SYNCD_PIM_BUF_H
 
 #include "pim_status.h"
 
@@ -65,4 +65,4 @@ unsigned pim_buf_add_utf8_as_utf16le(pim_buf_t *b, const char *utf8);
  * Windows-1252 form; each is written as '?'. */
 unsigned pim_buf_add_utf8_as_cp1252(pim_buf_t *b, const char *utf8);
 
-#endif /* SYNCE_REVISITED_PIM_BUF_H */
+#endif /* SYNCD_PIM_BUF_H */

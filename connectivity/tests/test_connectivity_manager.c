@@ -17,7 +17,7 @@
 /* ---- fake providers ---- */
 
 typedef struct {
-	synce_transport_type_t type;
+	syncd_transport_type_t type;
 	const char *name;
 	int opens, closes, waits;
 	bool fail_open;
@@ -28,7 +28,7 @@ typedef struct {
 	char last_link_name[64];
 } fake_ctx_t;
 
-static connectivity_open_result_t fake_open(void *vctx, const connectivity_target_t *target, synce_connection_t *out)
+static connectivity_open_result_t fake_open(void *vctx, const connectivity_target_t *target, syncd_connection_t *out)
 {
 	fake_ctx_t *ctx = vctx;
 	if (ctx->fail_open)
@@ -50,7 +50,7 @@ static connectivity_open_result_t fake_open(void *vctx, const connectivity_targe
 	return CONNECTIVITY_OPEN_OK;
 }
 
-static bool fake_wait_ready(void *vctx, synce_connection_t *conn, int timeout_seconds)
+static bool fake_wait_ready(void *vctx, syncd_connection_t *conn, int timeout_seconds)
 {
 	fake_ctx_t *ctx = vctx;
 	(void)timeout_seconds;
@@ -62,13 +62,13 @@ static bool fake_wait_ready(void *vctx, synce_connection_t *conn, int timeout_se
 	return true;
 }
 
-static bool fake_is_alive(void *vctx, synce_connection_t *conn)
+static bool fake_is_alive(void *vctx, syncd_connection_t *conn)
 {
 	(void)conn;
 	return !((fake_ctx_t *)vctx)->dead;
 }
 
-static void fake_close(void *vctx, synce_connection_t *conn)
+static void fake_close(void *vctx, syncd_connection_t *conn)
 {
 	((fake_ctx_t *)vctx)->closes++;
 	conn->provider_context = NULL;
@@ -81,7 +81,7 @@ static int fake_slot_hint(void *vctx, const connectivity_target_t *target)
 	return ((fake_ctx_t *)vctx)->slot_hint;
 }
 
-static long fake_pid(void *vctx, const synce_connection_t *conn)
+static long fake_pid(void *vctx, const syncd_connection_t *conn)
 {
 	(void)vctx;
 	(void)conn;
@@ -89,7 +89,7 @@ static long fake_pid(void *vctx, const synce_connection_t *conn)
 }
 
 static const connectivity_provider_ops_t g_fake_tty_ops = {
-	.name = "fake-tty", .transport = SYNCE_TRANSPORT_USB_SERIAL,
+	.name = "fake-tty", .transport = SYNCD_TRANSPORT_USB_SERIAL,
 	.capabilities = CONNECTIVITY_CAP_HAS_TTY | CONNECTIVITY_CAP_PPP_LINK,
 	.open = fake_open, .wait_ready = fake_wait_ready, .is_alive = fake_is_alive, .close = fake_close,
 	.address_slot_hint = fake_slot_hint, .process_id = fake_pid,
@@ -97,27 +97,27 @@ static const connectivity_provider_ops_t g_fake_tty_ops = {
 
 /* An IrCOMM-shaped provider: also a tty, registered second. No optional ops. */
 static const connectivity_provider_ops_t g_fake_ir_ops = {
-	.name = "fake-ircomm", .transport = SYNCE_TRANSPORT_IRDA_IRCOMM,
+	.name = "fake-ircomm", .transport = SYNCD_TRANSPORT_IRDA_IRCOMM,
 	.capabilities = CONNECTIVITY_CAP_HAS_TTY | CONNECTIVITY_CAP_PPP_LINK,
 	.open = fake_open, .wait_ready = fake_wait_ready, .is_alive = fake_is_alive, .close = fake_close,
 };
 
 /* A netdev-only provider: no tty at all. */
 static const connectivity_provider_ops_t g_fake_ip_ops = {
-	.name = "fake-ip", .transport = SYNCE_TRANSPORT_IP,
+	.name = "fake-ip", .transport = SYNCD_TRANSPORT_IP,
 	.capabilities = CONNECTIVITY_CAP_NATIVE_NETDEV,
 	.open = fake_open, .is_alive = fake_is_alive, .close = fake_close,
 };
 
-static fake_ctx_t g_tty = { .type = SYNCE_TRANSPORT_USB_SERIAL, .name = "fake-tty", .slot_hint = -1 };
-static fake_ctx_t g_ir = { .type = SYNCE_TRANSPORT_IRDA_IRCOMM, .name = "fake-ircomm", .slot_hint = -1 };
-static fake_ctx_t g_ip = { .type = SYNCE_TRANSPORT_IP, .name = "fake-ip", .slot_hint = -1 };
+static fake_ctx_t g_tty = { .type = SYNCD_TRANSPORT_USB_SERIAL, .name = "fake-tty", .slot_hint = -1 };
+static fake_ctx_t g_ir = { .type = SYNCD_TRANSPORT_IRDA_IRCOMM, .name = "fake-ircomm", .slot_hint = -1 };
+static fake_ctx_t g_ip = { .type = SYNCD_TRANSPORT_IP, .name = "fake-ip", .slot_hint = -1 };
 
 static void reset_fakes(void)
 {
-	g_tty = (fake_ctx_t){ .type = SYNCE_TRANSPORT_USB_SERIAL, .name = "fake-tty", .slot_hint = -1 };
-	g_ir = (fake_ctx_t){ .type = SYNCE_TRANSPORT_IRDA_IRCOMM, .name = "fake-ircomm", .slot_hint = -1 };
-	g_ip = (fake_ctx_t){ .type = SYNCE_TRANSPORT_IP, .name = "fake-ip", .slot_hint = -1 };
+	g_tty = (fake_ctx_t){ .type = SYNCD_TRANSPORT_USB_SERIAL, .name = "fake-tty", .slot_hint = -1 };
+	g_ir = (fake_ctx_t){ .type = SYNCD_TRANSPORT_IRDA_IRCOMM, .name = "fake-ircomm", .slot_hint = -1 };
+	g_ip = (fake_ctx_t){ .type = SYNCD_TRANSPORT_IP, .name = "fake-ip", .slot_hint = -1 };
 }
 
 static connectivity_manager_t *make_manager(network_manager_t *nm)
@@ -165,7 +165,7 @@ static void write_file(const char *path, const char *text)
 static network_manager_t *env_network(env_t *e)
 {
 	memset(e, 0, sizeof(*e));
-	snprintf(e->dir, sizeof(e->dir), "/tmp/synce_test_connmgr_XXXXXX");
+	snprintf(e->dir, sizeof(e->dir), "/tmp/syncd_test_connmgr_XXXXXX");
 	assert(mkdtemp(e->dir));
 	snprintf(e->ip_forward, sizeof(e->ip_forward), "%s/ip_forward", e->dir);
 	snprintf(e->routes, sizeof(e->routes), "%s/route", e->dir);
@@ -208,7 +208,7 @@ static void test_selection(void)
 	connectivity_candidate_t by_name = { .provider = "fake-ircomm", .device_path = "/dev/ircomm0" };
 	assert(connectivity_manager_select(m, &by_name)->ops == &g_fake_ir_ops);
 
-	connectivity_candidate_t by_transport = { .transport = SYNCE_TRANSPORT_IP, .adapter_id = "eth-usb" };
+	connectivity_candidate_t by_transport = { .transport = SYNCD_TRANSPORT_IP, .adapter_id = "eth-usb" };
 	assert(connectivity_manager_select(m, &by_transport)->ops == &g_fake_ip_ops);
 
 	/* Only a tty is known: registration order decides, and the USB-shaped
@@ -218,7 +218,7 @@ static void test_selection(void)
 
 	connectivity_candidate_t unknown_name = { .provider = "nope", .device_path = "/dev/ttyUSB0" };
 	assert(connectivity_manager_select(m, &unknown_name) == NULL);
-	connectivity_candidate_t unregistered = { .transport = SYNCE_TRANSPORT_IRDA_IRLAN };
+	connectivity_candidate_t unregistered = { .transport = SYNCD_TRANSPORT_IRDA_IRLAN };
 	assert(connectivity_manager_select(m, &unregistered) == NULL);
 	connectivity_candidate_t nothing = { 0 };
 	assert(connectivity_manager_select(m, &nothing) == NULL);
@@ -235,7 +235,7 @@ static void test_lifecycle_without_network_manager(void)
 {
 	connectivity_manager_t *m = make_manager(NULL);
 
-	connectivity_candidate_t c = { .transport = SYNCE_TRANSPORT_USB_SERIAL, .adapter_id = "/devices/usb1/1-1",
+	connectivity_candidate_t c = { .transport = SYNCD_TRANSPORT_USB_SERIAL, .adapter_id = "/devices/usb1/1-1",
 		.device_path = "/dev/ttyUSB0" };
 	connectivity_link_t *link = NULL;
 	assert(connectivity_manager_open(m, &c, &link) == CONNECTIVITY_CONNECT_OK && link);
@@ -243,8 +243,8 @@ static void test_lifecycle_without_network_manager(void)
 	assert(strcmp(g_tty.last_local, "10.9.9.1") == 0);
 	assert(strcmp(g_tty.last_link_name, CONNECTIVITY_DEFAULT_LINK_NAME) == 0);
 
-	const synce_connection_t *conn = connectivity_link_connection(link);
-	assert(conn->type == SYNCE_TRANSPORT_USB_SERIAL && !conn->has_ip);
+	const syncd_connection_t *conn = connectivity_link_connection(link);
+	assert(conn->type == SYNCD_TRANSPORT_USB_SERIAL && !conn->has_ip);
 	assert(strcmp(conn->adapter_id, "/devices/usb1/1-1") == 0 && strcmp(conn->tty_path, "/dev/ttyUSB0") == 0);
 	assert(strcmp(connectivity_link_key(link), "/dev/ttyUSB0") == 0);
 	assert(connectivity_link_process_id(link) == 4242);
@@ -277,7 +277,7 @@ static void test_lifecycle_without_network_manager(void)
 	connectivity_manager_close(m, NULL);
 
 	/* A provider without wait_ready/process_id, and a candidate without a tty. */
-	connectivity_candidate_t ip = { .transport = SYNCE_TRANSPORT_IP, .adapter_id = "usb0" };
+	connectivity_candidate_t ip = { .transport = SYNCD_TRANSPORT_IP, .adapter_id = "usb0" };
 	assert(connectivity_manager_open(m, &ip, &link) == CONNECTIVITY_CONNECT_OK);
 	assert(strcmp(connectivity_link_key(link), "usb0") == 0);
 	assert(connectivity_link_connection(link)->tty_path[0] == '\0');
@@ -285,7 +285,7 @@ static void test_lifecycle_without_network_manager(void)
 	assert(connectivity_manager_wait_ready(m, link, 1) && connectivity_link_connection(link)->has_ip);
 	connectivity_manager_close(m, link);
 
-	connectivity_candidate_t anonymous = { .transport = SYNCE_TRANSPORT_IP };
+	connectivity_candidate_t anonymous = { .transport = SYNCD_TRANSPORT_IP };
 	assert(connectivity_manager_open(m, &anonymous, &link) == CONNECTIVITY_CONNECT_ERROR && !link);
 
 	connectivity_manager_destroy(m);
@@ -301,7 +301,7 @@ static void test_addresses_and_network_registration(void)
 
 	/* ttyUSB0 with the provider's legacy hint keeps the Jornada's proven pair. */
 	g_tty.slot_hint = 0;
-	connectivity_candidate_t c0 = { .transport = SYNCE_TRANSPORT_USB_SERIAL, .device_path = "/dev/ttyUSB0" };
+	connectivity_candidate_t c0 = { .transport = SYNCD_TRANSPORT_USB_SERIAL, .device_path = "/dev/ttyUSB0" };
 	connectivity_link_t *l0 = NULL;
 	assert(connectivity_manager_open(m, &c0, &l0) == CONNECTIVITY_CONNECT_OK);
 	assert(strcmp(connectivity_link_connection(l0)->local_ip, "192.168.131.1") == 0);
@@ -310,7 +310,7 @@ static void test_addresses_and_network_registration(void)
 	assert(address_allocator_lookup(alloc, "/dev/ttyUSB0", &lease)); /* same owner key as Phase 2 */
 
 	/* A provider with no hint gets the lowest free slot. */
-	connectivity_candidate_t c1 = { .transport = SYNCE_TRANSPORT_IRDA_IRCOMM, .device_path = "/dev/ircomm0" };
+	connectivity_candidate_t c1 = { .transport = SYNCD_TRANSPORT_IRDA_IRCOMM, .device_path = "/dev/ircomm0" };
 	connectivity_link_t *l1 = NULL;
 	assert(connectivity_manager_open(m, &c1, &l1) == CONNECTIVITY_CONNECT_OK);
 	assert(strcmp(connectivity_link_connection(l1)->local_ip, "192.168.131.2") == 0);
@@ -358,9 +358,9 @@ static void test_duplicate_device_protection(void)
 	connectivity_device_id("Other720", "{03000000-0000-C201-0000-000034120000}", other_id, sizeof(other_id));
 	assert(strcmp(id, other_id) != 0); /* same pseudo GUID, different name: different devices */
 
-	connectivity_candidate_t usb = { .transport = SYNCE_TRANSPORT_USB_SERIAL, .device_path = "/dev/ttyUSB0" };
-	connectivity_candidate_t ir = { .transport = SYNCE_TRANSPORT_IRDA_IRCOMM, .device_path = "/dev/ircomm0" };
-	connectivity_candidate_t usb2 = { .transport = SYNCE_TRANSPORT_USB_SERIAL, .device_path = "/dev/ttyUSB1" };
+	connectivity_candidate_t usb = { .transport = SYNCD_TRANSPORT_USB_SERIAL, .device_path = "/dev/ttyUSB0" };
+	connectivity_candidate_t ir = { .transport = SYNCD_TRANSPORT_IRDA_IRCOMM, .device_path = "/dev/ircomm0" };
+	connectivity_candidate_t usb2 = { .transport = SYNCD_TRANSPORT_USB_SERIAL, .device_path = "/dev/ttyUSB1" };
 	connectivity_link_t *a = NULL, *b = NULL, *c = NULL;
 	assert(connectivity_manager_open(m, &usb, &a) == CONNECTIVITY_CONNECT_OK);
 	assert(connectivity_manager_open(m, &ir, &b) == CONNECTIVITY_CONNECT_OK);
@@ -374,7 +374,7 @@ static void test_duplicate_device_protection(void)
 	/* The same device shows up over IrDA while its USB session is healthy:
 	 * the existing connection wins, and remembers the alternative. */
 	assert(connectivity_manager_claim_device(m, b, id, "Jornada", &holder) == CONNECTIVITY_CLAIM_DUPLICATE);
-	assert(strcmp(holder.key, "/dev/ttyUSB0") == 0 && holder.connection.type == SYNCE_TRANSPORT_USB_SERIAL);
+	assert(strcmp(holder.key, "/dev/ttyUSB0") == 0 && holder.connection.type == SYNCD_TRANSPORT_USB_SERIAL);
 	assert(!connectivity_manager_claim_takeover(m, b, id, "Jornada")); /* never from a healthy holder */
 	connectivity_link_info_t info[4];
 	assert(connectivity_manager_snapshot(m, info, 4) == 3);

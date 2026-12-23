@@ -8,11 +8,11 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-static const char *test_dir = "/tmp/synce_test_registry";
+static const char *test_dir = "/tmp/syncd_test_registry";
 
 static void reset_test_dir(void)
 {
-	system("rm -rf /tmp/synce_test_registry && mkdir -p /tmp/synce_test_registry");
+	system("rm -rf /tmp/syncd_test_registry && mkdir -p /tmp/syncd_test_registry");
 }
 
 static void test_new_profile_roundtrip(void)

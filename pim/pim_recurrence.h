@@ -28,8 +28,8 @@
  * The parser checks every read against the blob length and refuses a blob
  * whose versions or frequency are not the ones above, instead of guessing.
  */
-#ifndef SYNCE_REVISITED_PIM_RECURRENCE_H
-#define SYNCE_REVISITED_PIM_RECURRENCE_H
+#ifndef SYNCD_PIM_RECURRENCE_H
+#define SYNCD_PIM_RECURRENCE_H
 
 #include "pim_time.h"
 
@@ -81,4 +81,4 @@ void pim_recurrence_free(pim_recurrence_t *r);
 pim_status_t pim_recurrence_rrule(const pim_recurrence_t *r, int start_month, const char *until, pim_buf_t *rrule,
 	pim_buf_t *notes);
 
-#endif /* SYNCE_REVISITED_PIM_RECURRENCE_H */
+#endif /* SYNCD_PIM_RECURRENCE_H */

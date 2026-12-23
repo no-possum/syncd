@@ -1,6 +1,6 @@
 /*
  * session_orchestrator.h — the identity-resolution layer: given an
- * already-established connection (a transport-neutral synce_connection_t;
+ * already-established connection (a transport-neutral syncd_connection_t;
  * historically "a candidate tty and a PPP address pair"), drives the DCCM control
  * connection to find out which device this is, and records it in the
  * device profile store.
@@ -22,8 +22,8 @@
  * (remote_ip, the resolved pw_key, and whatever password was accepted or
  * cached) without doing it itself.
  */
-#ifndef SYNCE_REVISITED_SESSION_ORCHESTRATOR_H
-#define SYNCE_REVISITED_SESSION_ORCHESTRATOR_H
+#ifndef SYNCD_SESSION_ORCHESTRATOR_H
+#define SYNCD_SESSION_ORCHESTRATOR_H
 
 #include "../connectivity/connection.h"
 #include "../transport/control/dccm_control.h"
@@ -95,7 +95,7 @@ typedef struct {
  *     last_transport / last_provider / last_interface / last_adapter / last_tty
  *     transport_hint                   the tty path when there is one (exactly
  *                                      what was stored before Phase 3),
- *                                      otherwise synce_connection_describe()
+ *                                      otherwise syncd_connection_describe()
  * All of it is best-effort "where was this device last seen", not identity —
  * see device_registry.h.
  *
@@ -105,7 +105,7 @@ typedef struct {
  * function itself only tries the registry's cached password (if any) once,
  * it doesn't prompt or loop.
  */
-orchestrator_result_t session_orchestrator_resolve_connection(int listener_fd, const synce_connection_t *connection,
+orchestrator_result_t session_orchestrator_resolve_connection(int listener_fd, const syncd_connection_t *connection,
 	const char *profile_dir, bool send_trigger, int handshake_timeout_seconds,
 	orchestrator_outcome_t *out_outcome);
 
@@ -120,4 +120,4 @@ orchestrator_result_t session_orchestrator_resolve(int listener_fd, const char *
 	const char *remote_ip, const char *profile_dir, bool send_trigger, int handshake_timeout_seconds,
 	orchestrator_outcome_t *out_outcome);
 
-#endif /* SYNCE_REVISITED_SESSION_ORCHESTRATOR_H */
+#endif /* SYNCD_SESSION_ORCHESTRATOR_H */

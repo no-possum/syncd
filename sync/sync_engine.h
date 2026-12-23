@@ -33,8 +33,8 @@
  * One run uses ONE RRA session. Threading: one run per device at a time (the
  * store enforces it: a second run gets STORE_ERR_BUSY).
  */
-#ifndef SYNCE_REVISITED_SYNC_ENGINE_H
-#define SYNCE_REVISITED_SYNC_ENGINE_H
+#ifndef SYNCD_SYNC_ENGINE_H
+#define SYNCD_SYNC_ENGINE_H
 
 #include "../rra/replication/rra_write_runs.h"
 #include "../store/syncd_store.h"
@@ -119,4 +119,4 @@ rra_status_t sync_engine_run(rra_tx_runner_fn run, void *runner_ctx, const sync_
 /* True when the run changed anything in the store's collection of `stream`. */
 bool sync_engine_stream_changed_store(const sync_engine_stream_report_t *s);
 
-#endif /* SYNCE_REVISITED_SYNC_ENGINE_H */
+#endif /* SYNCD_SYNC_ENGINE_H */

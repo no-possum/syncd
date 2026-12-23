@@ -1,5 +1,5 @@
 /*
- * synce_control_socket.h — single source of truth for syncd's control
+ * syncd_control_socket.h — single source of truth for syncd's control
  * socket path, shared between syncd (the listener) and the udev notify
  * shim (its only currently-known client).
  *
@@ -14,13 +14,13 @@
  *
  * /run is tmpfs and root-writable unconditionally, matching where a real
  * systemd unit would want this anyway (ideally via RuntimeDirectory=
- * synce-revisited, which is tmpfs-backed and auto-cleaned on stop/crash —
+ * syncd, which is tmpfs-backed and auto-cleaned on stop/crash —
  * not done here; syncd currently just mkdir -p's this itself at startup,
  * the same way it already does for --profile-dir).
  */
-#ifndef SYNCE_REVISITED_CONTROL_SOCKET_H
-#define SYNCE_REVISITED_CONTROL_SOCKET_H
+#ifndef SYNCD_CONTROL_SOCKET_H
+#define SYNCD_CONTROL_SOCKET_H
 
-#define SYNCE_CONTROL_SOCKET_DEFAULT "/run/synce-revisited/control.sock"
+#define SYNCD_CONTROL_SOCKET_DEFAULT "/run/syncd/control.sock"
 
-#endif /* SYNCE_REVISITED_CONTROL_SOCKET_H */
+#endif /* SYNCD_CONTROL_SOCKET_H */

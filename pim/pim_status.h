@@ -14,8 +14,8 @@
  * layout. Each file says what it relies on; docs/checklists/
  * RRA_PIM_HARDWARE_CHECKLIST.md collects what the Jornada has to confirm.
  */
-#ifndef SYNCE_REVISITED_PIM_STATUS_H
-#define SYNCE_REVISITED_PIM_STATUS_H
+#ifndef SYNCD_PIM_STATUS_H
+#define SYNCD_PIM_STATUS_H
 
 typedef enum {
 	PIM_OK = 0,
@@ -27,4 +27,4 @@ typedef enum {
 
 const char *pim_status_str(pim_status_t status);
 
-#endif /* SYNCE_REVISITED_PIM_STATUS_H */
+#endif /* SYNCD_PIM_STATUS_H */

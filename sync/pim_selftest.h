@@ -15,8 +15,8 @@
  * needs the write policy to allow put, ack and delete. The scratch records
  * contain nothing but the words "Syncd selftest" and a random number.
  */
-#ifndef SYNCE_REVISITED_PIM_SELFTEST_H
-#define SYNCE_REVISITED_PIM_SELFTEST_H
+#ifndef SYNCD_PIM_SELFTEST_H
+#define SYNCD_PIM_SELFTEST_H
 
 #include "../pim/pim.h"
 #include "../rra/replication/rra_write_runs.h"
@@ -51,4 +51,4 @@ rra_status_t pim_write_selftest(rra_tx_runner_fn run, void *runner_ctx, const pi
 	pim_selftest_report_t *report);
 void pim_selftest_report_free(pim_selftest_report_t *report);
 
-#endif /* SYNCE_REVISITED_PIM_SELFTEST_H */
+#endif /* SYNCD_PIM_SELFTEST_H */

@@ -9,8 +9,8 @@
  * left as-is rather than forced onto this shape, but this is the one to
  * reach for in any new module.
  */
-#ifndef SYNCE_REVISITED_IOUTIL_H
-#define SYNCE_REVISITED_IOUTIL_H
+#ifndef SYNCD_IOUTIL_H
+#define SYNCD_IOUTIL_H
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -31,4 +31,4 @@ io_status_t io_read_fully_timeout(int fd, void *out, size_t size, int timeout_se
 /* Writes exactly `size` bytes from `data`, retrying on EINTR. */
 bool io_write_fully(int fd, const void *data, size_t size);
 
-#endif /* SYNCE_REVISITED_IOUTIL_H */
+#endif /* SYNCD_IOUTIL_H */

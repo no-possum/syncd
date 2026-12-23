@@ -6,8 +6,8 @@
  * no-ops on the target build host — but keep them explicit, matching the
  * architecture doc's note (§2.6) to document the logic rather than assume.
  */
-#ifndef SYNCE_REVISITED_BYTEORDER_H
-#define SYNCE_REVISITED_BYTEORDER_H
+#ifndef SYNCD_BYTEORDER_H
+#define SYNCD_BYTEORDER_H
 
 /* glibc's <endian.h> only exposes htole16/le16toh/etc. under a sufficiently
  * permissive feature-test profile. Request it here rather than relying on
@@ -33,4 +33,4 @@
 #define letoh16(x) le16toh(x)
 #define letoh32(x) le32toh(x)
 
-#endif /* SYNCE_REVISITED_BYTEORDER_H */
+#endif /* SYNCD_BYTEORDER_H */

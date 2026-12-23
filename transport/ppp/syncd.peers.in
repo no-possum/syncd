@@ -1,6 +1,6 @@
-# Installed by synce-revisited's build (see CMakeLists.txt and
+# Installed by syncd's build (see CMakeLists.txt and
 # transport/ppp/ppp_link.c's ppp_link_open()) as
-# /etc/ppp/peers/synce-revisited.
+# /etc/ppp/peers/syncd.
 #
 # noauth and connect are pppd's "privileged" options: pppd only trusts them
 # on the command line when the real UID of the invoking process is 0. Since
@@ -14,9 +14,9 @@
 # The genuinely per-session values (device path, addresses, linkname) are
 # NOT here — they're not privileged options, so they stay on pppd's actual
 # command line in ppp_link_open(), which invokes this file with
-# "call synce-revisited".
+# "call syncd".
 noauth
-connect @SYNCE_LIBEXEC_DIR@/synce-serial-connect
+connect @SYNCD_LIBEXEC_DIR@/syncd-serial-connect
 nodefaultroute
 local
 crtscts

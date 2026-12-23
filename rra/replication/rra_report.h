@@ -3,8 +3,8 @@
  * rra-pull and any later CLI so they describe a run the same way. The text
  * keeps observed facts and inferences apart on purpose (brief stage 4).
  */
-#ifndef SYNCE_REVISITED_RRA_REPORT_H
-#define SYNCE_REVISITED_RRA_REPORT_H
+#ifndef SYNCD_RRA_REPORT_H
+#define SYNCD_RRA_REPORT_H
 
 #include "rra_transaction.h"
 
@@ -16,4 +16,4 @@ void rra_report_print(FILE *out, const rra_transaction_report_t *report, bool li
 /* True when the run completed and every requested stream is RRA_STREAM_OK. */
 bool rra_report_all_ok(const rra_transaction_report_t *report);
 
-#endif /* SYNCE_REVISITED_RRA_REPORT_H */
+#endif /* SYNCD_RRA_REPORT_H */

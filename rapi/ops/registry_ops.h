@@ -41,8 +41,8 @@
  * whether a NULL value name means the key's default value; the exact bytes
  * following a REG_NONE value.
  */
-#ifndef SYNCE_REVISITED_REGISTRY_OPS_H
-#define SYNCE_REVISITED_REGISTRY_OPS_H
+#ifndef SYNCD_REGISTRY_OPS_H
+#define SYNCD_REGISTRY_OPS_H
 
 #include "../session/rapi_session.h"
 
@@ -263,4 +263,4 @@ reg_status_t rapi_op_reg_delete_value(rapi_session_t *session, const reg_policy_
 reg_status_t rapi_op_reg_delete_key(rapi_session_t *session, const reg_policy_t *policy, rapi_hkey_t parent,
 	const char *subkey_utf8, reg_detail_t *detail);
 
-#endif /* SYNCE_REVISITED_REGISTRY_OPS_H */
+#endif /* SYNCD_REGISTRY_OPS_H */

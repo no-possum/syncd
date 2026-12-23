@@ -6,6 +6,7 @@
 #include "../support/log.h"
 #include "../support/secure.h"
 
+#include <fcntl.h>
 #include <errno.h>
 #include <poll.h>
 #include <pthread.h>
@@ -242,7 +243,7 @@ static char g_query_profile_dir[512];
 
 static bool live_daemon_answers(const char *path)
 {
-	int fd = socket(AF_UNIX, SOCK_STREAM, 0);
+	int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
 	if (fd < 0)
 		return false;
 	struct sockaddr_un addr;
@@ -265,6 +266,7 @@ static void *query_thread_main(void *arg)
 		int client = accept(g_query_fd, NULL, NULL);
 		if (client < 0)
 			continue;
+		fcntl(client, F_SETFD, FD_CLOEXEC);
 		struct timeval tv = { .tv_sec = 2 };
 		setsockopt(client, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
 		char buf[512];
@@ -293,11 +295,11 @@ bool control_server_start_query_thread(const char *socket_path, const char *prof
 	char *slash = strrchr(dir, '/');
 	if (slash && slash != dir) {
 		*slash = '\0';
-		mkdir(dir, 0700); /* one level is enough for the default /run/synce-revisited */
+		mkdir(dir, 0700); /* one level is enough for the default /run/syncd */
 	}
 
 	unlink(socket_path); /* stale: nothing answered above */
-	int fd = socket(AF_UNIX, SOCK_STREAM, 0);
+	int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
 	if (fd < 0)
 		return false;
 	struct sockaddr_un addr;

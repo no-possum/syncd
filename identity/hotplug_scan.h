@@ -31,8 +31,8 @@
  * calls transport/ppp" — there's no scanning logic needed for that path,
  * so no function here for it.
  */
-#ifndef SYNCE_REVISITED_HOTPLUG_SCAN_H
-#define SYNCE_REVISITED_HOTPLUG_SCAN_H
+#ifndef SYNCD_HOTPLUG_SCAN_H
+#define SYNCD_HOTPLUG_SCAN_H
 
 #include <stdbool.h>
 
@@ -58,4 +58,4 @@ typedef struct {
 int hotplug_scan(const char *sysfs_class_tty_dir, const char **driver_names, int driver_count,
 	hotplug_candidate_t *out_candidates, int max_results);
 
-#endif /* SYNCE_REVISITED_HOTPLUG_SCAN_H */
+#endif /* SYNCD_HOTPLUG_SCAN_H */

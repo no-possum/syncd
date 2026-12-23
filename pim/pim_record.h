@@ -19,8 +19,8 @@
  * The parser never reads outside the payload and never trusts `count`.
  * Property values point INTO the payload: keep it alive while using the record.
  */
-#ifndef SYNCE_REVISITED_PIM_RECORD_H
-#define SYNCE_REVISITED_PIM_RECORD_H
+#ifndef SYNCD_PIM_RECORD_H
+#define SYNCD_PIM_RECORD_H
 
 #include "pim_buf.h"
 
@@ -106,4 +106,4 @@ uint8_t *pim_recw_finish(pim_recw_t *w, size_t *len);
 /* Bytes of property `index` of a parsed record within `payload` (propid + value). */
 size_t pim_record_prop_extent(const pim_record_t *record, size_t index);
 
-#endif /* SYNCE_REVISITED_PIM_RECORD_H */
+#endif /* SYNCD_PIM_RECORD_H */

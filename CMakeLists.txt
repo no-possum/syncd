@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(synce-revisited C)
+project(syncd C)
 
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
@@ -25,11 +25,11 @@ target_include_directories(support PUBLIC support)
 # --- connectivity: the transport-neutral link layer (Phase 1). ---
 # connectivity_ppp  generic pppd process manager (no knowledge of USB/TTY/addresses)
 # connectivity      descriptor + provider registry + the USB-serial provider (which
-#                   owns the tty->address scheme, 115200 and the synce-revisited peer)
+#                   owns the tty->address scheme, 115200 and the syncd peer)
 # The peers-file name is defined HERE, before its first use, and is the single place
 # it is spelled out: it is baked into the provider below and used by the peers-file
 # install rule further down.
-set(SYNCE_PPP_PEER_NAME "synce-revisited")
+set(SYNCD_PPP_PEER_NAME "syncd")
 
 add_library(connectivity_ppp STATIC
     connectivity/ppp/ppp_session.c
@@ -45,7 +45,7 @@ add_library(connectivity STATIC
 target_link_libraries(connectivity PUBLIC connectivity_ppp support)
 target_include_directories(connectivity PUBLIC connectivity)
 target_compile_definitions(connectivity PRIVATE
-    "USB_SERIAL_PEER_NAME=\"${SYNCE_PPP_PEER_NAME}\""
+    "USB_SERIAL_PEER_NAME=\"${SYNCD_PPP_PEER_NAME}\""
 )
 
 # --- connectivity/network: network services on an established link (Phase 2). ---
@@ -160,15 +160,15 @@ target_include_directories(transport_ppp PUBLIC transport/ppp)
 
 # pppd's "connect" program — a standalone binary, not linked into anything;
 # pppd invokes it directly by path.
-add_executable(synce-serial-connect transport/ppp/serial_connect_helper.c)
+add_executable(syncd-serial-connect transport/ppp/serial_connect_helper.c)
 
 add_executable(test_ppp_link transport/tests/test_ppp_link.c)
 target_link_libraries(test_ppp_link PRIVATE transport_ppp support)
 add_test(NAME ppp_link COMMAND test_ppp_link)
 
 add_executable(test_serial_connect_helper transport/tests/test_serial_connect_helper.c)
-add_dependencies(test_serial_connect_helper synce-serial-connect)
-add_test(NAME serial_connect_helper COMMAND test_serial_connect_helper $<TARGET_FILE:synce-serial-connect>)
+add_dependencies(test_serial_connect_helper syncd-serial-connect)
+add_test(NAME serial_connect_helper COMMAND test_serial_connect_helper $<TARGET_FILE:syncd-serial-connect>)
 
 add_executable(test_dccm_listener_accept_from transport/tests/test_dccm_listener_accept_from.c)
 target_link_libraries(test_dccm_listener_accept_from PRIVATE transport_control support Threads::Threads)
@@ -178,6 +178,7 @@ add_test(NAME dccm_listener_accept_from COMMAND test_dccm_listener_accept_from)
 # "deliberately dumb candidate device" udev-equivalent design) ---
 add_library(identity STATIC
     identity/device_registry.c
+    identity/profile_dir.c
     identity/hotplug_scan.c
     identity/session_orchestrator.c
 )
@@ -185,6 +186,10 @@ add_library(identity STATIC
 # (connectivity/connection.h) since Phase 3, hence the connectivity dependency.
 target_link_libraries(identity PUBLIC support transport_control connectivity)
 target_include_directories(identity PUBLIC identity)
+
+add_executable(test_profile_dir identity/tests/test_profile_dir.c)
+target_link_libraries(test_profile_dir PRIVATE identity)
+add_test(NAME profile_dir COMMAND test_profile_dir)
 
 add_executable(test_device_registry identity/tests/test_device_registry.c)
 target_link_libraries(test_device_registry PRIVATE identity support)
@@ -236,7 +241,7 @@ target_link_libraries(control_server PUBLIC session_directory identity transport
 # (ppp_link.c stays as a compatibility shim for its own test and old callers).
 add_executable(syncd syncd/main.c cli/syncd_cli.c)
 target_link_libraries(syncd PRIVATE control_server session_directory device_session connectivity_manager identity transport_control transport_auth connectivity_network fuse_mount support Threads::Threads)
-add_dependencies(syncd synce-serial-connect)
+add_dependencies(syncd syncd-serial-connect)
 
 # WP2b: the credential handoff to the rapi-fuse child (inherited pipe, never
 # argv). Uses a shell script standing in for rapi-fuse, so no FUSE needed.
@@ -245,11 +250,11 @@ target_link_libraries(test_fuse_mount_creds PRIVATE fuse_mount support)
 add_test(NAME fuse_mount_creds COMMAND test_fuse_mount_creds)
 
 # --- udev: attach/remove notifications for syncd's --daemon mode ---
-# synce-udev-notify is the udev RUN+= target: a small, fast, non-blocking
+# syncd-udev-notify is the udev RUN+= target: a small, fast, non-blocking
 # shim that forwards $ACTION/$DEVPATH/$DEVNAME to syncd's control socket
-# (see udev/synce-udev-notify.c and udev/synce_control_socket.h for why this
+# (see udev/syncd-udev-notify.c and udev/syncd_control_socket.h for why this
 # doesn't link libudev, same reasoning as identity/hotplug_scan.h).
-add_executable(synce-udev-notify udev/synce-udev-notify.c)
+add_executable(syncd-udev-notify udev/syncd-udev-notify.c)
 
 include(GNUInstallDirs)
 find_package(PkgConfig QUIET)
@@ -263,19 +268,19 @@ if(NOT UDEV_BASE_DIR)
     set(UDEV_BASE_DIR "/lib/udev") # fallback when udev.pc isn't installed/found
 endif()
 set(UDEV_RULES_INSTALL_DIR "${UDEV_BASE_DIR}/rules.d")
-set(SYNCE_LIBEXEC_DIR "${CMAKE_INSTALL_FULL_LIBEXECDIR}/synce-revisited")
+set(SYNCD_LIBEXEC_DIR "${CMAKE_INSTALL_FULL_LIBEXECDIR}/syncd")
 
-# Bakes the *installed* path of synce-serial-connect into syncd itself, the
+# Bakes the *installed* path of syncd-serial-connect into syncd itself, the
 # same reasoning as the udev rule below: pppd's "connect" program runs
 # through /bin/sh -c, which only consults $PATH, and a libexec directory is
 # deliberately not on $PATH — a bare command name only resolves by
 # accident. See syncd/main.c's own comment on g_connect_helper.
 target_compile_definitions(syncd PRIVATE
-    "SYNCE_SERIAL_CONNECT_PATH=\"${SYNCE_LIBEXEC_DIR}/synce-serial-connect\""
+    "SYNCD_SERIAL_CONNECT_PATH=\"${SYNCD_LIBEXEC_DIR}/syncd-serial-connect\""
 )
 
 # Bakes the *installed* path of rapi-fuse into syncd itself — same reasoning
-# as SYNCE_SERIAL_CONNECT_PATH above: fuse_mount_start() execl()'s this
+# as SYNCD_SERIAL_CONNECT_PATH above: fuse_mount_start() execl()'s this
 # directly (no shell, no $PATH search), and rapi-fuse's install bindir isn't
 # assumed to be on it either. See syncd/main.c's own comment on
 # g_rapi_fuse_path.
@@ -283,47 +288,47 @@ target_compile_definitions(syncd PRIVATE
     "RAPI_FUSE_PATH=\"${CMAKE_INSTALL_FULL_BINDIR}/rapi-fuse\""
 )
 
-# Bakes the *installed* path of synce-udev-notify into the rule at configure
+# Bakes the *installed* path of syncd-udev-notify into the rule at configure
 # time — the udev rule always needs an absolute path (it never sees $PATH),
 # same reason the original's 85-synce.rules.in substitutes @UDEVDIR@ via
 # autoconf. CMake's configure_file() @ONLY substitution is the direct
 # equivalent here.
-set(SYNCE_NOTIFY_HELPER "${SYNCE_LIBEXEC_DIR}/synce-udev-notify")
+set(SYNCD_NOTIFY_HELPER "${SYNCD_LIBEXEC_DIR}/syncd-udev-notify")
 configure_file(
-    udev/85-synce-revisited.rules.in
-    ${CMAKE_CURRENT_BINARY_DIR}/85-synce-revisited.rules
+    udev/85-syncd.rules.in
+    ${CMAKE_CURRENT_BINARY_DIR}/85-syncd.rules
     @ONLY
 )
 
 # pppd peers file for the legacy serial/PPP link (see
-# transport/ppp/synce-revisited.peers.in and ppp_link_open()'s own comment
+# transport/ppp/syncd.peers.in and ppp_link_open()'s own comment
 # on why noauth/connect live here instead of on pppd's command line: pppd
 # only trusts those two "privileged" options from a root-owned,
 # non-world/group-writable file when the invoking process's real UID isn't
 # 0, which is exactly what a root `cmake --install` produces here — same
-# baked-path substitution as SYNCE_SERIAL_CONNECT_PATH/SYNCE_NOTIFY_HELPER
+# baked-path substitution as SYNCD_SERIAL_CONNECT_PATH/SYNCD_NOTIFY_HELPER
 # above, just landing in a pppd-specific system path instead of a compile
 # definition). /etc/ppp/peers is pppd's own fixed system location, not a
 # GNUInstallDirs-relative one, so it's hardcoded the same way UDEV_BASE_DIR
 # falls back to a fixed path above.
 configure_file(
-    transport/ppp/synce-revisited.peers.in
-    ${CMAKE_CURRENT_BINARY_DIR}/synce-revisited.peers
+    transport/ppp/syncd.peers.in
+    ${CMAKE_CURRENT_BINARY_DIR}/syncd.peers
     @ONLY
 )
-install(FILES ${CMAKE_CURRENT_BINARY_DIR}/synce-revisited.peers
+install(FILES ${CMAKE_CURRENT_BINARY_DIR}/syncd.peers
     DESTINATION /etc/ppp/peers
-    RENAME ${SYNCE_PPP_PEER_NAME}
+    RENAME ${SYNCD_PPP_PEER_NAME}
 )
 
 # The peer name used in pppd's "call <peer>" argument is baked into the
 # `connectivity` library (USB_SERIAL_PEER_NAME), from the same
-# SYNCE_PPP_PEER_NAME variable that names the installed file above. For a manual,
-# non-CMake build, usb_serial_provider.c falls back to "synce-revisited".
+# SYNCD_PPP_PEER_NAME variable that names the installed file above. For a manual,
+# non-CMake build, usb_serial_provider.c falls back to "syncd".
 
 install(TARGETS syncd syncd-netctl DESTINATION ${CMAKE_INSTALL_SBINDIR}) # need root; not normal user-facing binaries
-install(TARGETS synce-serial-connect synce-udev-notify DESTINATION ${SYNCE_LIBEXEC_DIR})
-install(FILES ${CMAKE_CURRENT_BINARY_DIR}/85-synce-revisited.rules DESTINATION ${UDEV_RULES_INSTALL_DIR})
+install(TARGETS syncd-serial-connect syncd-udev-notify DESTINATION ${SYNCD_LIBEXEC_DIR})
+install(FILES ${CMAKE_CURRENT_BINARY_DIR}/85-syncd.rules DESTINATION ${UDEV_RULES_INSTALL_DIR})
 
 # --- rapi/session: the port-990 RAPI session (CeRapiInit-equivalent connect +
 # password check, then the begin/call request pattern) — architecture doc
@@ -345,7 +350,7 @@ add_test(NAME rapi_session COMMAND test_rapi_session)
 # See rapi/tools/rapi-get-version.c's own header for the wire format this
 # was confirmed against (misc.c's _CeGetVersionEx()). ---
 # tool_creds: shared password handling for the rapi-* tools (WP2c) — keeps
-# secrets off argv (fd / $SYNCE_REVISITED_PASSWORD / -W prompt).
+# secrets off argv (fd / $SYNCD_PASSWORD / -W prompt).
 add_library(tool_creds STATIC rapi/tools/tool_creds.c)
 target_link_libraries(tool_creds PUBLIC support)
 target_include_directories(tool_creds PUBLIC rapi/tools)

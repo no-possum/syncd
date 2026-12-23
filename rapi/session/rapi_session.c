@@ -27,7 +27,7 @@ struct rapi_session {
 
 static bool connect_to(const char *device_ip, uint16_t port, int *out_fd)
 {
-	int fd = socket(AF_INET, SOCK_STREAM, 0);
+	int fd = socket(AF_INET, SOCK_STREAM | SOCK_CLOEXEC, 0);
 	if (fd < 0) {
 		sr_error("socket() failed: %s", strerror(errno));
 		return false;

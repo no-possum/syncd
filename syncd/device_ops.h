@@ -29,8 +29,8 @@
  * Structured methods for the same operations (partnership.list and so on) are
  * not part of this step; cli.run is what the CLI itself uses.
  */
-#ifndef SYNCE_REVISITED_DEVICE_OPS_H
-#define SYNCE_REVISITED_DEVICE_OPS_H
+#ifndef SYNCD_DEVICE_OPS_H
+#define SYNCD_DEVICE_OPS_H
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -47,4 +47,4 @@ void device_ops_set_executable(const char *path);
  * when it is refused, with the reason in `why`. Exposed for tests. */
 int device_ops_classify(const char *const *argv, int argc, char *why, size_t why_size);
 
-#endif /* SYNCE_REVISITED_DEVICE_OPS_H */
+#endif /* SYNCD_DEVICE_OPS_H */

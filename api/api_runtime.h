@@ -7,8 +7,8 @@
  * A failure here never stops the daemon: connectivity, RAPI and the control
  * socket keep working; the reason is logged and the API is simply absent.
  */
-#ifndef SYNCE_REVISITED_API_RUNTIME_H
-#define SYNCE_REVISITED_API_RUNTIME_H
+#ifndef SYNCD_API_RUNTIME_H
+#define SYNCD_API_RUNTIME_H
 
 #include "api_core.h"
 
@@ -35,4 +35,4 @@ void syncd_api_runtime_device_state(const char *session_id, const char *state, c
 /* A locked device is waiting for device.password.provide. */
 void syncd_api_runtime_password_needed(const char *session_id, const char *device_name);
 
-#endif /* SYNCE_REVISITED_API_RUNTIME_H */
+#endif /* SYNCD_API_RUNTIME_H */

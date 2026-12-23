@@ -53,8 +53,8 @@
  * All external commands go through an injectable exec hook so the logic is
  * unit-testable without root, nft or iptables.
  */
-#ifndef SYNCE_REVISITED_FIREWALL_MANAGER_H
-#define SYNCE_REVISITED_FIREWALL_MANAGER_H
+#ifndef SYNCD_FIREWALL_MANAGER_H
+#define SYNCD_FIREWALL_MANAGER_H
 
 #include <stdbool.h>
 #include <stddef.h>

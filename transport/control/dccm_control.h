@@ -47,8 +47,8 @@
  * source of truth over this file, per the architecture doc's evidence
  * hierarchy.
  */
-#ifndef SYNCE_REVISITED_DCCM_CONTROL_H
-#define SYNCE_REVISITED_DCCM_CONTROL_H
+#ifndef SYNCD_DCCM_CONTROL_H
+#define SYNCD_DCCM_CONTROL_H
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -243,4 +243,4 @@ unsigned dccm_control_conn_pings_sent(const dccm_control_conn_t *conn);
 unsigned dccm_control_conn_ping_replies(const dccm_control_conn_t *conn);
 int dccm_control_conn_unanswered_pings(const dccm_control_conn_t *conn);
 
-#endif /* SYNCE_REVISITED_DCCM_CONTROL_H */
+#endif /* SYNCD_DCCM_CONTROL_H */

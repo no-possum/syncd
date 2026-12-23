@@ -37,12 +37,12 @@ one device fits. Exit codes: 0 success, 1 failure, 2 usage error or a missing
 Options: `--yes`, `--force`, `--config FILE`, `--profile-dir DIR`,
 `--control-socket PATH`, `--ip IP` (talk to a device with no syncd running),
 and the usual credential options `--password-fd N`, `-W`,
-`$SYNCE_REVISITED_PASSWORD`, `-k KEY`.
+`$SYNCD_PASSWORD`, `-k KEY`.
 
 ## How a command reaches the device
 
 1. It sends `STATUS` to the running syncd on the control socket
-   (`/run/synce-revisited/control.sock`) and learns the live sessions: device
+   (`/run/syncd/control.sock`) and learns the live sessions: device
    name, addresses, state, and the password XOR key.
 2. For anything that needs the device it opens **its own** RAPI session on
    port 990, like `rapi-reg` and `rapi-cedb`. The password comes from the

@@ -7,6 +7,7 @@
 #include "../../support/wstr.h"
 #include "../auth/password_codec.h"
 
+#include <fcntl.h>
 #include <arpa/inet.h>
 #include <errno.h>
 #include <netinet/in.h>
@@ -92,7 +93,7 @@ struct dccm_control_conn {
 
 bool dccm_send_trigger(const char *device_ip)
 {
-	int fd = socket(AF_INET, SOCK_DGRAM, 0);
+	int fd = socket(AF_INET, SOCK_DGRAM | SOCK_CLOEXEC, 0);
 	if (fd < 0) {
 		sr_error("socket(UDP) failed: %s", strerror(errno));
 		return false;
@@ -124,7 +125,7 @@ bool dccm_send_trigger(const char *device_ip)
 
 int dccm_listener_create(const char *bind_ip)
 {
-	int fd = socket(AF_INET, SOCK_STREAM, 0);
+	int fd = socket(AF_INET, SOCK_STREAM | SOCK_CLOEXEC, 0); /* pppd and rapi-fuse must not inherit the listener */
 	if (fd < 0) {
 		sr_error("socket(TCP) failed: %s", strerror(errno));
 		return -1;
@@ -189,6 +190,8 @@ int dccm_listener_accept_from(int listener_fd, const char *expected_remote_ip, i
 		struct sockaddr_in peer_addr;
 		socklen_t peer_len = sizeof(peer_addr);
 		int conn_fd = accept(listener_fd, (struct sockaddr *)&peer_addr, &peer_len);
+		if (conn_fd >= 0)
+			fcntl(conn_fd, F_SETFD, FD_CLOEXEC); /* an accepted socket is not inherited either */
 		if (conn_fd < 0) {
 			if (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK)
 				continue;

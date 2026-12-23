@@ -15,8 +15,8 @@
  * inside [services.dav] is an error, so a typo cannot silently leave the
  * server more open than intended.
  */
-#ifndef SYNCE_REVISITED_DAV_CONFIG_H
-#define SYNCE_REVISITED_DAV_CONFIG_H
+#ifndef SYNCD_DAV_CONFIG_H
+#define SYNCD_DAV_CONFIG_H
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -49,4 +49,4 @@ int dav_config_load_file(dav_config_t *cfg, const char *path, char *err, size_t 
  * address. Returns false with the reason in err. */
 bool dav_config_check(const dav_config_t *cfg, char *err, size_t err_size);
 
-#endif /* SYNCE_REVISITED_DAV_CONFIG_H */
+#endif /* SYNCD_DAV_CONFIG_H */

@@ -38,8 +38,8 @@
  * garbage" and "you asked for something this wire can't do" are four
  * different situations for a caller and a bare bool conflates them.
  */
-#ifndef SYNCE_REVISITED_CEDB_OPS_H
-#define SYNCE_REVISITED_CEDB_OPS_H
+#ifndef SYNCD_CEDB_OPS_H
+#define SYNCD_CEDB_OPS_H
 
 #include "file_ops.h" /* rapi_handle_t, RAPI_INVALID_HANDLE, rapi_op_close_handle */
 
@@ -474,4 +474,4 @@ cedb_status_t rapi_op_write_record_props_verified(rapi_session_t *session, rapi_
 cedb_status_t rapi_op_delete_record(rapi_session_t *session, const cedb_policy_t *policy, rapi_handle_t db_handle,
 	uint32_t record_oid, uint32_t *out_last_error);
 
-#endif /* SYNCE_REVISITED_CEDB_OPS_H */
+#endif /* SYNCD_CEDB_OPS_H */

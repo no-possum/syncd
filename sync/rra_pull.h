@@ -12,8 +12,8 @@
  * when `launch_repllog` is set, the CeCreateProcess of repllog.exe that
  * sys_request_replication() already implements.
  */
-#ifndef SYNCE_REVISITED_RRA_PULL_H
-#define SYNCE_REVISITED_RRA_PULL_H
+#ifndef SYNCD_RRA_PULL_H
+#define SYNCD_RRA_PULL_H
 
 #include "../rapi/ops/system_ops.h"
 #include "../rra/replication/rra_transaction.h"
@@ -46,4 +46,4 @@ rra_status_t rra_pull_run(rapi_session_t *rapi, const rra_pull_options_t *option
 bool rra_pull_addresses_from_rapi(const rapi_session_t *rapi, char *local_ip, size_t local_size, char *device_ip,
 	size_t device_size);
 
-#endif /* SYNCE_REVISITED_RRA_PULL_H */
+#endif /* SYNCD_RRA_PULL_H */

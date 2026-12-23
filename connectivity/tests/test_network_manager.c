@@ -19,7 +19,7 @@
  * link" is loopback (local 127.0.0.1, "device" 127.0.0.2) so the real DNS
  * forwarder can bind.
  */
-#define DIR_TMPL "/tmp/synce_test_netmgr_XXXXXX"
+#define DIR_TMPL "/tmp/syncd_test_netmgr_XXXXXX"
 #define DNS_PORT 19960
 
 typedef struct {
@@ -532,7 +532,7 @@ static void test_tick_housekeeping(void)
 
 static void test_config_file(void)
 {
-	const char *path = "/tmp/synce_test_syncd.conf";
+	const char *path = "/tmp/syncd_test_syncd.conf";
 	write_file(path,
 		"# Syncd configuration\n"
 		"[connectivity]\n"
@@ -565,7 +565,7 @@ static void test_config_file(void)
 	assert(c.dns_upstream_count == 2 && !strcmp(c.dns_upstreams[0], "192.168.1.254") && !strcmp(c.dns_upstreams[1], "1.1.1.1"));
 	assert(!strcmp(c.bridge_chain, "DOCKER-USER"));
 
-	assert(network_config_load_file(&c, "/tmp/synce_test_no_such.conf", err, sizeof(err)) == 1);
+	assert(network_config_load_file(&c, "/tmp/syncd_test_no_such.conf", err, sizeof(err)) == 1);
 
 	/* Errors name the file and line; nothing is silently ignored inside [network...]. */
 	write_file(path, "[network.forwarding]\nenabled = maybe\n");

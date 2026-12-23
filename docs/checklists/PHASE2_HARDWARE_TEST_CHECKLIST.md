@@ -16,7 +16,7 @@ Docker installed, host dnsmasq on port 53.
 ## 0. Build, and capture the baseline
 
     sudo apt install nftables iptables python3        # all normally present already
-    cd synce-revisited && mkdir -p build && cd build
+    cd syncd && mkdir -p build && cd build
     cmake .. && make -j4
     ctest --output-on-failure
 
@@ -66,7 +66,7 @@ real session can only exercise DOCKER-USER):
     sudo ./syncd --tty /dev/ttyUSB0
 
 - [ ] Startup prints `Network: pool 192.168.131.0/24 (legacy), forwarding=off masquerade=off dns=off`.
-- [ ] pppd line is unchanged: `... /dev/ttyUSB0 115200 192.168.131.1:192.168.131.129 ms-dns 192.168.131.1 linkname synce-revisited call synce-revisited`.
+- [ ] pppd line is unchanged: `... /dev/ttyUSB0 115200 192.168.131.1:192.168.131.129 ms-dns 192.168.131.1 linkname syncd call syncd`.
 - [ ] Device identifies, `connected.`, `RAPI available: CE 3.0 ...`, mount appears as before.
 - [ ] After `connected.`: `network (ppp0): forwarding=off masquerade=off dns=off bridge=none`.
 - [ ] `sudo nft list table ip syncd` -> "No such file or directory".

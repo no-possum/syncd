@@ -25,7 +25,7 @@
  *   credentials: only needed if the device requires one — the Jornada
  *              728 tested so far did not (ORCHESTRATOR_CONNECTED, not
  *              AUTHENTICATED, in the DCCM handshake). The password is read
- *              from --password-fd, $SYNCE_REVISITED_PASSWORD, or a -W
+ *              from --password-fd, $SYNCD_PASSWORD, or a -W
  *              prompt, never from argv (see tool_creds.h). The legacy
  *              positional `[password] [pw_key]` form still works for one
  *              release but warns and is deprecated.

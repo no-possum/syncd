@@ -10,7 +10,7 @@
 #include "../api/api_runtime.h"
 #include "../api/sjson.h"
 #include "../support/log.h"
-#include "../udev/synce_control_socket.h"
+#include "../udev/syncd_control_socket.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -30,7 +30,7 @@
 
 static char g_profile_dir[512];
 static char g_config_path[512];
-static char g_control_socket[256] = SYNCE_CONTROL_SOCKET_DEFAULT;
+static char g_control_socket[256] = SYNCD_CONTROL_SOCKET_DEFAULT;
 static char g_executable[512] = "/proc/self/exe";
 
 void device_ops_set_control_socket(const char *path)

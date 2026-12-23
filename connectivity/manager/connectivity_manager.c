@@ -13,7 +13,7 @@
 struct connectivity_link {
 	connectivity_manager_t *manager;
 	const connectivity_provider_t *provider;
-	synce_connection_t connection;
+	syncd_connection_t connection;
 	connectivity_link_state_t state;
 	char key[128];
 	char net_id[FIREWALL_ID_MAX]; /* the key as the network manager knows it (see link_net_id()) */
@@ -100,7 +100,7 @@ const connectivity_provider_t *connectivity_manager_select(connectivity_manager_
 	if (candidate->provider && candidate->provider[0])
 		return connectivity_registry_find(candidate->provider);
 
-	if (candidate->transport != SYNCE_TRANSPORT_UNKNOWN)
+	if (candidate->transport != SYNCD_TRANSPORT_UNKNOWN)
 		return connectivity_registry_find_by_transport(candidate->transport);
 
 	/* No transport named. A device node is all we know: the first registered
@@ -151,7 +151,7 @@ connectivity_connect_result_t connectivity_manager_open(connectivity_manager_t *
 	const connectivity_provider_t *provider = connectivity_manager_select(m, candidate);
 	if (!provider) {
 		sr_error("connectivity: no provider for candidate (transport=%s, device=%s)",
-			synce_transport_name(candidate->transport),
+			syncd_transport_name(candidate->transport),
 			candidate->device_path ? candidate->device_path : "-");
 		return CONNECTIVITY_CONNECT_NO_PROVIDER;
 	}
@@ -224,7 +224,7 @@ connectivity_connect_result_t connectivity_manager_open(connectivity_manager_t *
 
 	/* Opened into a private descriptor and published under the lock, so a
 	 * concurrent snapshot never reads a half-written one. */
-	synce_connection_t opened;
+	syncd_connection_t opened;
 	memset(&opened, 0, sizeof(opened));
 	connectivity_open_result_t open_result = provider->ops->open(provider->context, &target, &opened);
 	if (open_result == CONNECTIVITY_OPEN_OK) {
@@ -256,7 +256,7 @@ bool connectivity_manager_wait_ready(connectivity_manager_t *m, connectivity_lin
 	if (ops->wait_ready) {
 		/* The provider writes interface_name/has_ip into a private copy so a
 		 * concurrent snapshot never reads a half-written descriptor. */
-		synce_connection_t working = link->connection;
+		syncd_connection_t working = link->connection;
 		bool ready = ops->wait_ready(link->provider->context, &working, timeout_seconds);
 		pthread_mutex_lock(&m->lock);
 		link->connection = working;
@@ -367,7 +367,7 @@ connectivity_claim_result_t connectivity_manager_claim_device(connectivity_manag
 		if (holder_is_healthy(holder)) {
 			/* Keep the existing connection; remember what else the device
 			 * was seen on. */
-			synce_connection_describe(&link->connection, holder->alternative, sizeof(holder->alternative));
+			syncd_connection_describe(&link->connection, holder->alternative, sizeof(holder->alternative));
 			result = CONNECTIVITY_CLAIM_DUPLICATE;
 		} else {
 			result = CONNECTIVITY_CLAIM_HOLDER_CLOSING;
@@ -428,7 +428,7 @@ void connectivity_manager_close(connectivity_manager_t *m, connectivity_link_t *
 	free(link);
 }
 
-const synce_connection_t *connectivity_link_connection(const connectivity_link_t *link)
+const syncd_connection_t *connectivity_link_connection(const connectivity_link_t *link)
 {
 	return &link->connection;
 }

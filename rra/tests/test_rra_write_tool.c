@@ -92,7 +92,7 @@ static int run_tool(char *out, size_t out_size, const char *const *extra)
 		close(pipefd[0]);
 		close(pipefd[1]);
 		close(g_listen_fd);
-		unsetenv("SYNCE_REVISITED_PASSWORD");
+		unsetenv("SYNCD_PASSWORD");
 		execv(g_tool, (char *const *)argv);
 		_exit(127);
 	}
@@ -133,7 +133,7 @@ static int run_tool_interrupted(char *out, size_t out_size, const char *const *e
 		close(pipefd[0]);
 		close(pipefd[1]);
 		close(g_listen_fd);
-		unsetenv("SYNCE_REVISITED_PASSWORD");
+		unsetenv("SYNCD_PASSWORD");
 		execv(g_tool, (char *const *)argv);
 		_exit(127);
 	}

@@ -16,8 +16,8 @@
  * DLL paths and function names are UTF-8 at this API. Either '\' or '/' path
  * separators work on the device.
  */
-#ifndef SYNCE_REVISITED_INVOKE_OPS_H
-#define SYNCE_REVISITED_INVOKE_OPS_H
+#ifndef SYNCD_INVOKE_OPS_H
+#define SYNCD_INVOKE_OPS_H
 
 #include "../session/rapi_session.h"
 
@@ -168,4 +168,4 @@ rapi_session_t *rapi_invoke_stream_detach(rapi_invoke_stream_t *stream);
  * the wrapper and leaves the session to the caller. */
 void rapi_invoke_stream_close(rapi_invoke_stream_t *stream);
 
-#endif /* SYNCE_REVISITED_INVOKE_OPS_H */
+#endif /* SYNCD_INVOKE_OPS_H */

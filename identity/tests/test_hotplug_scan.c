@@ -6,7 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-static const char *test_root = "/tmp/synce_test_sysfs";
+static const char *test_root = "/tmp/syncd_test_sysfs";
 
 /* Builds a synthetic tree shaped like /sys/class/tty:
  *   <root>/<tty_name>/device/driver -> a symlink whose target's basename is
@@ -102,7 +102,7 @@ static void test_nonexistent_dir_is_an_error(void)
 {
 	const char *drivers[] = { "ipaq" };
 	hotplug_candidate_t results[HOTPLUG_SCAN_MAX_RESULTS];
-	int count = hotplug_scan("/tmp/synce_test_sysfs_does_not_exist", drivers, 1, results, HOTPLUG_SCAN_MAX_RESULTS);
+	int count = hotplug_scan("/tmp/syncd_test_sysfs_does_not_exist", drivers, 1, results, HOTPLUG_SCAN_MAX_RESULTS);
 	assert(count == -1);
 	printf("ok: a genuinely missing scan directory is reported as an error\n");
 }

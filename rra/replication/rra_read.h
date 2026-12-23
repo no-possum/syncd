@@ -18,8 +18,8 @@
  * inventory or a raw capture); only "File" is the validated target of this
  * milestone.
  */
-#ifndef SYNCE_REVISITED_RRA_READ_H
-#define SYNCE_REVISITED_RRA_READ_H
+#ifndef SYNCD_RRA_READ_H
+#define SYNCD_RRA_READ_H
 
 #include "../protocol/rra_protocol.h"
 #include "../wire/rra_data.h"
@@ -158,4 +158,4 @@ void rra_read_report_free(rra_read_report_t *report);
  */
 rra_status_t rra_read_run(rra_session_t *s, const rra_read_plan_t *plan, rra_read_report_t *report);
 
-#endif /* SYNCE_REVISITED_RRA_READ_H */
+#endif /* SYNCD_RRA_READ_H */

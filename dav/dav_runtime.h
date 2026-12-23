@@ -7,8 +7,8 @@
  * Like the API, a failure here never stops the daemon: the reason is logged
  * and DAV is simply absent. It is off unless [services.dav] enabled = true.
  */
-#ifndef SYNCE_REVISITED_DAV_RUNTIME_H
-#define SYNCE_REVISITED_DAV_RUNTIME_H
+#ifndef SYNCD_DAV_RUNTIME_H
+#define SYNCD_DAV_RUNTIME_H
 
 #include <stdbool.h>
 
@@ -18,4 +18,4 @@ void syncd_dav_runtime_stop(void);
 /* The port being served, 0 when DAV is not running. */
 int syncd_dav_runtime_port(void);
 
-#endif /* SYNCE_REVISITED_DAV_RUNTIME_H */
+#endif /* SYNCD_DAV_RUNTIME_H */

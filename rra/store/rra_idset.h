@@ -23,8 +23,8 @@
  * id per line, ascending. Names are reduced to [A-Za-z0-9._-] like the capture
  * store's.
  */
-#ifndef SYNCE_REVISITED_RRA_IDSET_H
-#define SYNCE_REVISITED_RRA_IDSET_H
+#ifndef SYNCD_RRA_IDSET_H
+#define SYNCD_RRA_IDSET_H
 
 #include "../rra_status.h"
 
@@ -59,4 +59,4 @@ rra_status_t rra_idset_purge_deleted(const char *path, const uint32_t *ids, size
 /* Load, add `ids`, save. */
 rra_status_t rra_idset_register_added(const char *path, const uint32_t *ids, size_t count);
 
-#endif /* SYNCE_REVISITED_RRA_IDSET_H */
+#endif /* SYNCD_RRA_IDSET_H */

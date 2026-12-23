@@ -92,7 +92,7 @@ Any one of these is a useful result; more is better.
    - Edit and delete them again in the client. Do the store entries follow?
    - Anything the client complained about (error text or a screenshot).
 
-   If a client fails, run `syncd` with `SYNCE_REVISITED_LOG_LEVEL=3`: every
+   If a client fails, run `syncd` with `SYNCD_LOG_LEVEL=3`: every
    DAV request is then logged as `dav: METHOD /path from ADDRESS`. **send**
    those lines around the failure.
 

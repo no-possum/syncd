@@ -16,8 +16,8 @@
  * not a verified fact. See docs/RRA_M1_DESIGN.md section 4.5. Nothing here
  * assumes it: the inventory is "what the device reported".
  */
-#ifndef SYNCE_REVISITED_RRA_NOTIFY_H
-#define SYNCE_REVISITED_RRA_NOTIFY_H
+#ifndef SYNCD_RRA_NOTIFY_H
+#define SYNCD_RRA_NOTIFY_H
 
 #include "../wire/rra_command.h"
 
@@ -90,4 +90,4 @@ size_t rra_inventory_count_state(const rra_type_inventory_t *t, rra_id_state_t s
  * commands and codes are counted, not errors. NEVER sends anything. */
 rra_status_t rra_inventory_apply(rra_inventory_t *inv, const rra_cmd_t *cmd);
 
-#endif /* SYNCE_REVISITED_RRA_NOTIFY_H */
+#endif /* SYNCD_RRA_NOTIFY_H */

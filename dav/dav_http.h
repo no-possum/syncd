@@ -8,8 +8,8 @@
  * for LAN exposure the documented setup is a reverse proxy (design decision 5).
  * libc and pthreads only.
  */
-#ifndef SYNCE_REVISITED_DAV_HTTP_H
-#define SYNCE_REVISITED_DAV_HTTP_H
+#ifndef SYNCD_DAV_HTTP_H
+#define SYNCD_DAV_HTTP_H
 
 #include "dav_xml.h"
 
@@ -73,4 +73,4 @@ int dav_http_server_port(const dav_http_server_t *server);
 /* True if the text is a loopback address ("127.x.y.z", "::1" or "localhost"). */
 bool dav_http_is_loopback(const char *bind);
 
-#endif /* SYNCE_REVISITED_DAV_HTTP_H */
+#endif /* SYNCD_DAV_HTTP_H */

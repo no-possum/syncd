@@ -37,8 +37,8 @@
  * sync transaction uses its own database connection, so readers never see a
  * half-applied batch. One sync transaction per device at a time.
  */
-#ifndef SYNCE_REVISITED_SYNCD_STORE_H
-#define SYNCE_REVISITED_SYNCD_STORE_H
+#ifndef SYNCD_SYNCD_STORE_H
+#define SYNCD_SYNCD_STORE_H
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -342,4 +342,4 @@ store_status_t syncd_store_prune_tombstones(syncd_store_t *store, time_t older_t
  * records it (an orphan blob). Never set outside tests. */
 extern int syncd_store_fault_stage;
 
-#endif /* SYNCE_REVISITED_SYNCD_STORE_H */
+#endif /* SYNCD_SYNCD_STORE_H */

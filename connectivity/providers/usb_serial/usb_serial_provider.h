@@ -3,7 +3,7 @@
  *
  * Owns everything that is specific to this transport and used to be baked
  * into ppp_link.c: tty-name -> device-number -> address scheme (including the
- * ttyS +120 offset), the 115200 serial speed, the "synce-revisited" pppd peer
+ * ttyS +120 offset), the 115200 serial speed, the "syncd" pppd peer
  * (which carries noauth/connect/crtscts/nodetach/noipv6 and the legacy
  * CLIENT/CLIENTSERVER connect helper), and the ms-dns hand-off of the host's
  * PPP address as the device's DNS server (IPCP, the standard mechanism).
@@ -18,8 +18,8 @@
  * No forwarding, NAT or DNS-service code lives here or in ppp_session: those
  * are network_manager's job, applied to the established link.
  */
-#ifndef SYNCE_REVISITED_USB_SERIAL_PROVIDER_H
-#define SYNCE_REVISITED_USB_SERIAL_PROVIDER_H
+#ifndef SYNCD_USB_SERIAL_PROVIDER_H
+#define SYNCD_USB_SERIAL_PROVIDER_H
 
 #include "../provider.h"
 

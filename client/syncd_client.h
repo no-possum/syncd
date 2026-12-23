@@ -31,7 +31,7 @@
 extern "C" {
 #endif
 
-#define SYNCD_CLIENT_DEFAULT_SOCKET "/run/synce-revisited/api.sock"
+#define SYNCD_CLIENT_DEFAULT_SOCKET "/run/syncd/api.sock"
 #define SYNCD_CLIENT_API_MAJOR 0
 
 #define SYNCD_REV_ANY 0ULL          /* expected_rev: do not check */

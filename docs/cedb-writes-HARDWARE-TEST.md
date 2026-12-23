@@ -12,8 +12,8 @@ first real evidence.**
 
 ## 1. Install
 
-The zip holds full replacement files under `synce-revisited/`. From the
-directory that contains your `synce-revisited/` tree:
+The zip holds full replacement files under `syncd/`. From the
+directory that contains your `syncd/` tree:
 
     unzip -o cedb-writes.zip
 
@@ -30,12 +30,12 @@ unzipping this one after (or instead of) that one is fine. If you use the
 
 With CMake:
 
-    cmake -S synce-revisited -B build && cmake --build build -j4
+    cmake -S syncd -B build && cmake --build build -j4
     cd build && ctest -R cedb
 
 Expect `cedb_ops`, `cedb_real_fixtures` and `cedb_write_ops` to pass.
 
-Or by hand, from inside `synce-revisited/`:
+Or by hand, from inside `syncd/`:
 
     COMMON="support/log.c support/ioutil.c support/wstr.c rapi/wire/rapi_buffer.c \
             rapi/session/rapi_session.c rapi/ops/cedb_ops.c rapi/ops/file_ops.c \

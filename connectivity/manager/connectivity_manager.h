@@ -8,12 +8,12 @@
  * sequence now lives here, behind an interface that never mentions a tty:
  *
  *     candidate  --select-->  provider  --open-->  link  --wait_ready-->
- *     ready link (a synce_connection_t)  --[device session runs]-->  close
+ *     ready link (a syncd_connection_t)  --[device session runs]-->  close
  *
  * The manager does not implement PPP, DCCM, RAPI or identity. It drives
  * providers (connectivity/providers/provider.h), asks the network manager
  * (connectivity/network/network_manager.h) for addresses and network
- * services, and hands the resulting synce_connection_t to the device-session
+ * services, and hands the resulting syncd_connection_t to the device-session
  * machinery (syncd/device_session.h -> identity/session_orchestrator.h).
  *
  * What it owns, per link:
@@ -50,8 +50,8 @@
  * The provider registry underneath (provider_registry.h) is process-global,
  * so use one manager per process.
  */
-#ifndef SYNCE_REVISITED_CONNECTIVITY_MANAGER_H
-#define SYNCE_REVISITED_CONNECTIVITY_MANAGER_H
+#ifndef SYNCD_CONNECTIVITY_MANAGER_H
+#define SYNCD_CONNECTIVITY_MANAGER_H
 
 #include "../connection.h"
 #include "../network/network_manager.h"
@@ -62,7 +62,7 @@
 
 #define CONNECTIVITY_MANAGER_MAX_LINKS 32
 #define CONNECTIVITY_DEVICE_ID_MAX 192
-#define CONNECTIVITY_DEFAULT_LINK_NAME "synce-revisited"
+#define CONNECTIVITY_DEFAULT_LINK_NAME "syncd"
 
 typedef struct connectivity_manager connectivity_manager_t;
 typedef struct connectivity_link connectivity_link_t;
@@ -70,7 +70,7 @@ typedef struct connectivity_link connectivity_link_t;
 /* Something that might be a device: what a hotplug event, a scan or a
  * command line knows before any link exists. Strings are copied. */
 typedef struct {
-	synce_transport_type_t transport; /* SYNCE_TRANSPORT_UNKNOWN: let the manager pick */
+	syncd_transport_type_t transport; /* SYNCD_TRANSPORT_UNKNOWN: let the manager pick */
 	const char *provider;             /* optional: force a provider by registry name */
 	const char *adapter_id;           /* optional: physical adapter (udev DEVPATH, ...) */
 	const char *device_path;          /* tty or device node, when the transport has one */
@@ -101,7 +101,7 @@ typedef enum {
 /* Read-only view of one link, for diagnostics and for explaining a refused claim. */
 typedef struct {
 	char key[128];                 /* session key: device path, else adapter id */
-	synce_connection_t connection; /* provider_context is cleared in snapshots */
+	syncd_connection_t connection; /* provider_context is cleared in snapshots */
 	connectivity_link_state_t state;
 	bool network_registered;
 	char device_id[CONNECTIVITY_DEVICE_ID_MAX]; /* "" until claimed */
@@ -171,7 +171,7 @@ bool connectivity_manager_claim_takeover(connectivity_manager_t *manager, connec
 void connectivity_manager_close(connectivity_manager_t *manager, connectivity_link_t *link);
 
 /* Accessors for the thread that owns the link. */
-const synce_connection_t *connectivity_link_connection(const connectivity_link_t *link);
+const syncd_connection_t *connectivity_link_connection(const connectivity_link_t *link);
 const char *connectivity_link_key(const connectivity_link_t *link);
 bool connectivity_link_is_alive(connectivity_link_t *link);
 long connectivity_link_process_id(const connectivity_link_t *link); /* -1 if none */

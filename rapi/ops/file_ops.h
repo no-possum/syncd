@@ -55,8 +55,8 @@
  * `context->last_error` field, which every rapi_api.c wrapper reads via
  * CeGetLastError() after a false-y result).
  */
-#ifndef SYNCE_REVISITED_FILE_OPS_H
-#define SYNCE_REVISITED_FILE_OPS_H
+#ifndef SYNCD_FILE_OPS_H
+#define SYNCD_FILE_OPS_H
 
 #include "../session/rapi_session.h"
 
@@ -258,4 +258,4 @@ bool rapi_op_copy_file(rapi_session_t *session, const char *existing_path_utf8,
 bool rapi_op_set_file_attributes(rapi_session_t *session, const char *path_utf8,
 	uint32_t attributes, uint32_t *out_last_error);
 
-#endif /* SYNCE_REVISITED_FILE_OPS_H */
+#endif /* SYNCD_FILE_OPS_H */

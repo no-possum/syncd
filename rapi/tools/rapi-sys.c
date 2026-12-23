@@ -50,7 +50,7 @@
  * CeStartReplication is deliberately NOT here: it only makes sense with an RRA
  * listener ready (WP-E) and lives in system_ops for the RRA session owner.
  *
- * Credentials: --password-fd N / -W / $SYNCE_REVISITED_PASSWORD, -k KEY
+ * Credentials: --password-fd N / -W / $SYNCD_PASSWORD, -k KEY
  * (see tool_creds.h). Never on argv.
  */
 #define _DEFAULT_SOURCE

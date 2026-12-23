@@ -1,6 +1,6 @@
 /* Shared by the decoder tests: decode a built record and compare exact text. */
-#ifndef SYNCE_REVISITED_PIM_TEST_UTIL_H
-#define SYNCE_REVISITED_PIM_TEST_UTIL_H
+#ifndef SYNCD_PIM_TEST_UTIL_H
+#define SYNCD_PIM_TEST_UTIL_H
 
 #include "../pim.h"
 #include "record_builder.h"
@@ -100,4 +100,4 @@ static inline void test_tz_central(pim_tz_t *tz)
 	"END:DAYLIGHT\r\n" \
 	"END:VTIMEZONE\r\n"
 
-#endif /* SYNCE_REVISITED_PIM_TEST_UTIL_H */
+#endif /* SYNCD_PIM_TEST_UTIL_H */

@@ -68,8 +68,8 @@
  * needs to react to a new candidate tty promptly — this module doesn't
  * enforce that timing itself, it just needs to be fast when called.
  */
-#ifndef SYNCE_REVISITED_PPP_LINK_H
-#define SYNCE_REVISITED_PPP_LINK_H
+#ifndef SYNCD_PPP_LINK_H
+#define SYNCD_PPP_LINK_H
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -102,7 +102,7 @@ typedef enum {
  * Brings up pppd on `device_path` using the addresses derived from
  * ppp_serial_devnum()/ppp_link_addresses() (base_network may be NULL for
  * the default), spawned with `linkname` and `connect_helper_path` (the
- * synce_serial_connect-equivalent binary — see serial_connect_helper.c).
+ * syncd-serial-connect-equivalent binary — see serial_connect_helper.c).
  * pppd_path may be NULL to search $PATH for "pppd".
  *
  * "Link is up" confirmation here is a grace-period heuristic: pppd is given
@@ -180,4 +180,4 @@ pid_t ppp_link_pid(const ppp_link_t *link);
  * succeeded; call ppp_link_close() to reap and release everything). */
 bool ppp_link_is_alive(ppp_link_t *link);
 
-#endif /* SYNCE_REVISITED_PPP_LINK_H */
+#endif /* SYNCD_PPP_LINK_H */

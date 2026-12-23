@@ -33,8 +33,8 @@
  * unit-tested against an in-memory registry; partnership_rapi_backend() is
  * the real one, on top of rapi/ops/registry_ops.h.
  */
-#ifndef SYNCE_REVISITED_PARTNERSHIP_H
-#define SYNCE_REVISITED_PARTNERSHIP_H
+#ifndef SYNCD_PARTNERSHIP_H
+#define SYNCD_PARTNERSHIP_H
 
 #include "../rapi/session/rapi_session.h"
 
@@ -140,4 +140,4 @@ typedef struct {
 } partnership_rapi_ctx_t;
 void partnership_rapi_backend(rapi_session_t *session, partnership_rapi_ctx_t *storage, partnership_backend_t *out);
 
-#endif /* SYNCE_REVISITED_PARTNERSHIP_H */
+#endif /* SYNCD_PARTNERSHIP_H */

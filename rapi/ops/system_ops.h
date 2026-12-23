@@ -35,8 +35,8 @@
  *      really sent for it, which is the cheapest way to settle the struct-size
  *      guesses below on the first hardware run.
  */
-#ifndef SYNCE_REVISITED_SYSTEM_OPS_H
-#define SYNCE_REVISITED_SYSTEM_OPS_H
+#ifndef SYNCD_SYSTEM_OPS_H
+#define SYNCD_SYSTEM_OPS_H
 
 #include "file_ops.h" /* rapi_handle_t, rapi_session_t, RAPI_INVALID_HANDLE */
 
@@ -362,4 +362,4 @@ sys_status_t rapi_op_start_replication(rapi_session_t *session, uint32_t *out_re
 sys_status_t sys_request_replication(rapi_session_t *session, bool launch_repllog_if_missing, int wait_seconds,
 	uint32_t *out_result, uint32_t *out_last_error);
 
-#endif /* SYNCE_REVISITED_SYSTEM_OPS_H */
+#endif /* SYNCD_SYSTEM_OPS_H */

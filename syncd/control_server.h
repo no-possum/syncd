@@ -1,7 +1,7 @@
 /*
  * control_server.h — the QUERY half of syncd's control socket.
  *
- * The control socket (udev/synce_control_socket.h) used to carry only the two
+ * The control socket (udev/syncd_control_socket.h) used to carry only the two
  * one-way notifications from the udev shim, "ATTACH <devpath> <devname>" and
  * "REMOVE <devpath>", which get no reply. This module adds request/reply
  * verbs for the `syncd <command>` CLI on the same socket, without changing
@@ -23,8 +23,8 @@
  * the device registry (same root-only trust as this socket) when it opens its
  * own RAPI session.
  */
-#ifndef SYNCE_REVISITED_CONTROL_SERVER_H
-#define SYNCE_REVISITED_CONTROL_SERVER_H
+#ifndef SYNCD_CONTROL_SERVER_H
+#define SYNCD_CONTROL_SERVER_H
 
 #include "../identity/device_registry.h"
 #include "../transport/control/dccm_control.h"
@@ -83,4 +83,4 @@ bool control_hex_encode(const char *in, char *out, size_t out_size);
 /* Inverse; rejects odd length, non-hex and embedded NUL. */
 bool control_hex_decode(const char *in, char *out, size_t out_size);
 
-#endif /* SYNCE_REVISITED_CONTROL_SERVER_H */
+#endif /* SYNCD_CONTROL_SERVER_H */

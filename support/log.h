@@ -6,8 +6,8 @@
  * engineering the wire format even if trimmed later"). No syslog integration
  * yet — that's a Phase 6+ concern once syncd exists as a real daemon.
  */
-#ifndef SYNCE_REVISITED_LOG_H
-#define SYNCE_REVISITED_LOG_H
+#ifndef SYNCD_LOG_H
+#define SYNCD_LOG_H
 
 typedef enum {
 	SR_LOG_ERROR = 0,
@@ -17,7 +17,7 @@ typedef enum {
 } sr_log_level_t;
 
 /* Set the minimum level that actually prints. Default: SR_LOG_INFO, or
- * whatever SYNCE_REVISITED_LOG_LEVEL is set to in the environment (0-3) at
+ * whatever SYNCD_LOG_LEVEL is set to in the environment (0-3) at
  * first use. */
 void sr_log_set_level(sr_log_level_t level);
 
@@ -32,4 +32,4 @@ void sr_log(sr_log_level_t level, const char *file, int line, const char *fmt, .
 #define sr_info(...)    sr_log(SR_LOG_INFO,    __FILE__, __LINE__, __VA_ARGS__)
 #define sr_trace(...)   sr_log(SR_LOG_TRACE,   __FILE__, __LINE__, __VA_ARGS__)
 
-#endif /* SYNCE_REVISITED_LOG_H */
+#endif /* SYNCD_LOG_H */

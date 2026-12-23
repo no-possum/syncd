@@ -17,8 +17,8 @@
  * with a salt that lives only in this process) and later requests with the
  * same password take the fast path.
  */
-#ifndef SYNCE_REVISITED_DAV_AUTH_H
-#define SYNCE_REVISITED_DAV_AUTH_H
+#ifndef SYNCD_DAV_AUTH_H
+#define SYNCD_DAV_AUTH_H
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -75,4 +75,4 @@ bool dav_users_file_remove(const char *path, const char *name, char *err, size_t
 bool dav_users_file_list(const char *path, void (*cb)(const char *name, bool read_only, void *ctx), void *ctx,
 	char *err, size_t err_size);
 
-#endif /* SYNCE_REVISITED_DAV_AUTH_H */
+#endif /* SYNCD_DAV_AUTH_H */

@@ -17,8 +17,8 @@
  *     object is reported "changed", and whether an update keeps the id are
  *     unknown for the Jornada; each is a knob so the tests cover both answers.
  */
-#ifndef SYNCE_REVISITED_RRA_FAKE_WRITE_DEVICE_H
-#define SYNCE_REVISITED_RRA_FAKE_WRITE_DEVICE_H
+#ifndef SYNCD_RRA_FAKE_WRITE_DEVICE_H
+#define SYNCD_RRA_FAKE_WRITE_DEVICE_H
 
 #include "fake_device.h"
 
@@ -368,4 +368,4 @@ static inline void fwd_join(fwd_t *d)
 	pthread_join(d->thread, NULL);
 }
 
-#endif /* SYNCE_REVISITED_RRA_FAKE_WRITE_DEVICE_H */
+#endif /* SYNCD_RRA_FAKE_WRITE_DEVICE_H */

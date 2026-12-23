@@ -24,8 +24,8 @@
  * different ids, ...) has no encoder and is refused even if hand-built.
  * Objects themselves travel on the data channel: see rra_data_send_object.
  */
-#ifndef SYNCE_REVISITED_RRA_COMMAND_H
-#define SYNCE_REVISITED_RRA_COMMAND_H
+#ifndef SYNCD_RRA_COMMAND_H
+#define SYNCD_RRA_COMMAND_H
 
 #include "../session/rra_session.h"
 
@@ -146,4 +146,4 @@ typedef struct {
 } rra_negotiation_t;
 rra_status_t rra_cmd_parse_negotiation(const rra_cmd_t *cmd, rra_negotiation_t *out);
 
-#endif /* SYNCE_REVISITED_RRA_COMMAND_H */
+#endif /* SYNCD_RRA_COMMAND_H */

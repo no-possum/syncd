@@ -33,8 +33,8 @@
  *
  * One thread per forwarder plus one short-lived thread per TCP client.
  */
-#ifndef SYNCE_REVISITED_DNS_FORWARDER_H
-#define SYNCE_REVISITED_DNS_FORWARDER_H
+#ifndef SYNCD_DNS_FORWARDER_H
+#define SYNCD_DNS_FORWARDER_H
 
 #include <stdbool.h>
 #include <stddef.h>

@@ -31,7 +31,7 @@ SLOW="${2:-}"
 HOSTFW="${HOSTFW:-docker}"
 DEV=synt-dev RTR=synt-rtr WAN=synt-wan
 TABLE=syncd_nstest
-WORK="$(mktemp -d /tmp/synce_netns_test.XXXXXX)"
+WORK="$(mktemp -d /tmp/syncd_netns_test.XXXXXX)"
 STATE="$WORK/state"
 FAILS=0
 NETCTL_PID=""

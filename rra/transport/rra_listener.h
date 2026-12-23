@@ -12,8 +12,8 @@
  * than whatever the RAPI socket used, and connections from any address other
  * than the expected device are closed and counted instead of being adopted.
  */
-#ifndef SYNCE_REVISITED_RRA_LISTENER_H
-#define SYNCE_REVISITED_RRA_LISTENER_H
+#ifndef SYNCD_RRA_LISTENER_H
+#define SYNCD_RRA_LISTENER_H
 
 #include "../rra_status.h"
 
@@ -59,4 +59,4 @@ rra_status_t rra_listener_accept_pair(rra_listener_t *l, const char *expected_pe
 
 void rra_listener_close(rra_listener_t *l);
 
-#endif /* SYNCE_REVISITED_RRA_LISTENER_H */
+#endif /* SYNCD_RRA_LISTENER_H */

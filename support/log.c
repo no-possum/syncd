@@ -32,7 +32,7 @@ static void ensure_level_initialized(void)
 		return;
 	g_level_initialized = 1;
 
-	const char *env = getenv("SYNCE_REVISITED_LOG_LEVEL");
+	const char *env = getenv("SYNCD_LOG_LEVEL");
 	if (env) {
 		int v = atoi(env);
 		if (v >= SR_LOG_ERROR && v <= SR_LOG_TRACE)

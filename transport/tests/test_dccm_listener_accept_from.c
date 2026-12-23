@@ -1,6 +1,7 @@
 #define _DEFAULT_SOURCE
 #include "../control/dccm_control.h"
 
+#include <fcntl.h>
 #include <arpa/inet.h>
 #include <assert.h>
 #include <netinet/in.h>
@@ -36,6 +37,8 @@ static void test_accepts_matching_peer_ignores_others(void)
 {
 	int listener = dccm_listener_create(NULL);
 	assert(listener >= 0);
+	/* pppd and rapi-fuse are started by the daemon and must not inherit the listener */
+	assert(fcntl(listener, F_GETFD) & FD_CLOEXEC);
 
 	/* "Wrong device" connects first, from 127.0.0.3. */
 	int wrong_fd = connect_from("127.0.0.3");
@@ -48,6 +51,7 @@ static void test_accepts_matching_peer_ignores_others(void)
 
 	int accepted_fd = dccm_listener_accept_from(listener, "127.0.0.2", 5);
 	assert(accepted_fd >= 0);
+	assert(fcntl(accepted_fd, F_GETFD) & FD_CLOEXEC); /* nor the accepted connection */
 
 	/* Confirm it's really the 127.0.0.2 connection: send a byte through
 	 * `right_fd` and check we can read it on `accepted_fd`. */

@@ -19,7 +19,7 @@
  *                     (like invokeme.dll's PingStream).
  *   --timeout SECS    per-receive timeout (default 30)
  *   --password-fd N | -W   device password source (fd, or no-echo prompt;
- *                       $SYNCE_REVISITED_PASSWORD also works) — never argv
+ *                       $SYNCD_PASSWORD also works) — never argv
  *   -k KEY              the pw_key from the DCCM handshake, if a password is set
  *   -P PASSWORD         DEPRECATED, insecure: visible to ps. Warns; to be removed
  *

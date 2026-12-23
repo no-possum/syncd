@@ -699,9 +699,9 @@ static void test_password_and_forget(void)
 	expect(run("partnership list Locked"), 1, "syncd password provide \"Locked\"", "locked device: told what to do");
 	expect(run("partnership list"), 0, DEVICE, "the only READY device is still picked");
 
-	expect(run_env("SYNCE_REVISITED_PASSWORD=nope", "password provide"), 1, "rejected by the device", "wrong password");
+	expect(run_env("SYNCD_PASSWORD=nope", "password provide"), 1, "rejected by the device", "wrong password");
 	expect_absent("nope", "the password is never echoed");
-	expect(run_env("SYNCE_REVISITED_PASSWORD=hunter2", "password provide Locked"), 0, "password accepted",
+	expect(run_env("SYNCD_PASSWORD=hunter2", "password provide Locked"), 0, "password accepted",
 		"right password");
 	expect(run("status"), 0, "state:     ready", "unlocked");
 	expect(run("partnership list"), 1, "several devices are connected", "two READY devices: must name one");

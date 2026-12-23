@@ -18,8 +18,8 @@
  * survive a round trip; pim_record_parse() keeps every property's exact bytes
  * and order for that purpose.
  */
-#ifndef SYNCE_REVISITED_PIM_H
-#define SYNCE_REVISITED_PIM_H
+#ifndef SYNCD_PIM_H
+#define SYNCD_PIM_H
 
 #include "pim_record.h"
 #include "pim_time.h"
@@ -129,4 +129,4 @@ pim_status_t pim_encode(pim_kind_t kind, const char *text, size_t text_len, cons
 	const pim_encode_options_t *options, pim_encoded_t *out);
 void pim_encoded_free(pim_encoded_t *out);
 
-#endif /* SYNCE_REVISITED_PIM_H */
+#endif /* SYNCD_PIM_H */

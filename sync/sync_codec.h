@@ -19,8 +19,8 @@
  *
  * Pure functions: no device I/O, no store access.
  */
-#ifndef SYNCE_REVISITED_SYNC_CODEC_H
-#define SYNCE_REVISITED_SYNC_CODEC_H
+#ifndef SYNCD_SYNC_CODEC_H
+#define SYNCD_SYNC_CODEC_H
 
 #include "../pim/pim.h"
 #include "../store/syncd_store.h"
@@ -82,4 +82,4 @@ sync_codec_status_t sync_codec_encode(store_kind_t kind, const store_item_info_t
 	size_t body_length, const uint8_t *previous, size_t previous_length, const sync_codec_options_t *options,
 	uint8_t **payload, size_t *length, char *why, size_t why_size);
 
-#endif /* SYNCE_REVISITED_SYNC_CODEC_H */
+#endif /* SYNCD_SYNC_CODEC_H */

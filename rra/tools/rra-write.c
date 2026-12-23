@@ -69,7 +69,7 @@
  *   --list               print every object id with its state
  *   --rapi-port N        RAPI port (default 990; only the test suite uses another)
  *
- * Credentials: --password-fd N / -W / $SYNCE_REVISITED_PASSWORD, -k KEY (tool_creds.h).
+ * Credentials: --password-fd N / -W / $SYNCD_PASSWORD, -k KEY (tool_creds.h).
  *
  * Exit status: 0 done and every check passed; 1 failed; 2 usage;
  * 3 completed, but a scratch object may be left on the device.

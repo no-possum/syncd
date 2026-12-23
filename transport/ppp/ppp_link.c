@@ -3,7 +3,7 @@
  *
  * The real implementation moved: generic PPP process management is
  * connectivity/ppp/ppp_session.c; everything specific to the USB-serial
- * cradle (tty numbering, address scheme, 115200, the synce-revisited peer and
+ * cradle (tty numbering, address scheme, 115200, the syncd peer and
  * connect helper) is connectivity/providers/usb_serial/. This file keeps the
  * old ppp_link_* API alive so syncd/main.c and test_ppp_link.c work unchanged
  * during the migration. New code should use the provider interface.
@@ -23,7 +23,7 @@
 #include <string.h>
 
 struct ppp_link {
-	synce_connection_t conn;
+	syncd_connection_t conn;
 };
 
 int ppp_serial_devnum(const char *device_path)

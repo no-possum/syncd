@@ -23,8 +23,8 @@
  * the partnership is unknown. Each file is written to a temp name, fsynced and
  * renamed; the .meta goes last, so a .meta never describes a half-written body.
  */
-#ifndef SYNCE_REVISITED_CANON_STORE_H
-#define SYNCE_REVISITED_CANON_STORE_H
+#ifndef SYNCD_CANON_STORE_H
+#define SYNCD_CANON_STORE_H
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -117,4 +117,4 @@ canon_status_t canon_store_get(const canon_store_t *store, canon_kind_t kind, ui
 /* The directory items of `kind` live in. */
 void canon_store_kind_dir(const canon_store_t *store, canon_kind_t kind, char *out, size_t out_size);
 
-#endif /* SYNCE_REVISITED_CANON_STORE_H */
+#endif /* SYNCD_CANON_STORE_H */

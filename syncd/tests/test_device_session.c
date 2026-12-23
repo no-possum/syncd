@@ -27,12 +27,12 @@
 #include <sys/socket.h>
 #include <unistd.h>
 
-static const char *test_dir = "/tmp/synce_test_device_session_registry";
+static const char *test_dir = "/tmp/syncd_test_device_session_registry";
 
 static void reset_test_dir(void)
 {
-	assert(system("rm -rf /tmp/synce_test_device_session_registry && "
-		"mkdir -p /tmp/synce_test_device_session_registry") == 0);
+	assert(system("rm -rf /tmp/syncd_test_device_session_registry && "
+		"mkdir -p /tmp/syncd_test_device_session_registry") == 0);
 }
 
 static void msleep(int ms)
@@ -58,14 +58,14 @@ static int fake_devnum(const char *path)
 	return atoi(path + strlen("/dev/ttyFAKE"));
 }
 
-static connectivity_open_result_t fake_open(void *ctx, const connectivity_target_t *target, synce_connection_t *out)
+static connectivity_open_result_t fake_open(void *ctx, const connectivity_target_t *target, syncd_connection_t *out)
 {
 	(void)ctx;
 	if (g_fake.fail_open)
 		return CONNECTIVITY_OPEN_EXITED_EARLY;
 	int n = fake_devnum(target->device_path);
 	memset(out, 0, sizeof(*out));
-	out->type = SYNCE_TRANSPORT_USB_SERIAL;
+	out->type = SYNCD_TRANSPORT_USB_SERIAL;
 	snprintf(out->provider_id, sizeof(out->provider_id), "fake-usb");
 	snprintf(out->adapter_id, sizeof(out->adapter_id), "%s",
 		target->adapter_id ? target->adapter_id : target->device_path);
@@ -77,7 +77,7 @@ static connectivity_open_result_t fake_open(void *ctx, const connectivity_target
 	return CONNECTIVITY_OPEN_OK;
 }
 
-static bool fake_wait_ready(void *ctx, synce_connection_t *conn, int timeout_seconds)
+static bool fake_wait_ready(void *ctx, syncd_connection_t *conn, int timeout_seconds)
 {
 	(void)ctx;
 	(void)timeout_seconds;
@@ -86,13 +86,13 @@ static bool fake_wait_ready(void *ctx, synce_connection_t *conn, int timeout_sec
 	return true;
 }
 
-static bool fake_is_alive(void *ctx, synce_connection_t *conn)
+static bool fake_is_alive(void *ctx, syncd_connection_t *conn)
 {
 	(void)ctx;
 	return !g_fake.dead[fake_devnum(conn->tty_path)];
 }
 
-static void fake_close(void *ctx, synce_connection_t *conn)
+static void fake_close(void *ctx, syncd_connection_t *conn)
 {
 	(void)ctx;
 	g_fake.closed[fake_devnum(conn->tty_path)]++;
@@ -101,7 +101,7 @@ static void fake_close(void *ctx, synce_connection_t *conn)
 }
 
 static const connectivity_provider_ops_t g_fake_ops = {
-	.name = "fake-usb", .transport = SYNCE_TRANSPORT_USB_SERIAL,
+	.name = "fake-usb", .transport = SYNCD_TRANSPORT_USB_SERIAL,
 	.capabilities = CONNECTIVITY_CAP_HAS_TTY | CONNECTIVITY_CAP_PPP_LINK,
 	.open = fake_open, .wait_ready = fake_wait_ready, .is_alive = fake_is_alive, .close = fake_close,
 };
@@ -287,7 +287,7 @@ static void state_hook(void *ctx, const device_session_info_t *info)
 			r->saw_password_in_profile = 1;
 	}
 	if (info->connection)
-		snprintf(r->seen_transport, sizeof(r->seen_transport), "%s", synce_transport_name(info->connection->type));
+		snprintf(r->seen_transport, sizeof(r->seen_transport), "%s", syncd_transport_name(info->connection->type));
 	if (info->state == DEVICE_SESSION_READY && info->control)
 		r->saw_control_when_ready = 1;
 	if (info->state == DEVICE_SESSION_CLOSED)
@@ -314,7 +314,7 @@ static void *runner_thread(void *arg)
 	runner_t *r = arg;
 	char tty[32];
 	snprintf(tty, sizeof(tty), "/dev/ttyFAKE%d", r->devnum);
-	connectivity_candidate_t candidate = { .transport = SYNCE_TRANSPORT_USB_SERIAL,
+	connectivity_candidate_t candidate = { .transport = SYNCD_TRANSPORT_USB_SERIAL,
 		.adapter_id = r->adapter_id, .device_path = tty };
 	r->result = device_session_run(&r->config, &candidate, &r->stop);
 	r->finished = 1;

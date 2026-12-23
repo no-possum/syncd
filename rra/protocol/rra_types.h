@@ -10,8 +10,8 @@
  * Type ids are assigned at runtime by the device: never hardcode them, select
  * by name (rra_type_by_name).
  */
-#ifndef SYNCE_REVISITED_RRA_TYPES_H
-#define SYNCE_REVISITED_RRA_TYPES_H
+#ifndef SYNCD_RRA_TYPES_H
+#define SYNCD_RRA_TYPES_H
 
 #include "../wire/rra_command.h"
 
@@ -50,4 +50,4 @@ rra_status_t rra_types_parse_reply(const rra_cmd_t *reply, const rra_limits_t *l
 const rra_type_t *rra_type_by_name(const rra_type_table_t *table, const char *name);
 const rra_type_t *rra_type_by_id(const rra_type_table_t *table, uint32_t id);
 
-#endif /* SYNCE_REVISITED_RRA_TYPES_H */
+#endif /* SYNCD_RRA_TYPES_H */

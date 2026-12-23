@@ -146,18 +146,20 @@
 #include "../connectivity/network/network_manager.h"
 #include "../connectivity/providers/usb_serial/usb_serial_provider.h"
 #include "../identity/device_registry.h"
+#include "../identity/profile_dir.h"
 #include "../identity/hotplug_scan.h"
 #include "../identity/session_directory.h"
 #include "../support/log.h"
 #include "../support/secure.h"
 #include "../transport/control/dccm_control.h"
-#include "../udev/synce_control_socket.h"
+#include "../udev/syncd_control_socket.h"
 #include "control_server.h"
 #include "../api/api_runtime.h"
 #include "../dav/dav_runtime.h"
 #include "device_ops.h"
 #include "sync_service.h"
 
+#include <fcntl.h>
 #include <errno.h>
 #include <sys/types.h>
 #include <time.h>
@@ -200,44 +202,14 @@ static int mkdir_p_for_profile_dir(const char *path)
 	return mkdir(buf, 0700) == 0 || errno == EEXIST ? 0 : -1;
 }
 
-#define SYSTEM_PROFILE_DIR "/var/lib/synce-revisited/devices"
-
-/* Chooses the device-profile (and cached-password) directory.
- *
- *   - $HOME set, and either we're not root or sudo told us who invoked us
- *     ($SUDO_USER): $HOME/.synce-revisited/devices, as before.
- *   - Otherwise (no $HOME — the normal case under systemd — or plain root
- *     with no sudo): /var/lib/synce-revisited/devices.
- *
- * Never /tmp. This directory holds cached device passwords, and /tmp is
- * world-listable, shared, and cleaned out underneath us; the previous
- * "$HOME unset -> /tmp/.synce-revisited" fallback was exactly the wrong
- * place for credentials. If the chosen directory can't be created, main()
- * now fails rather than limping on. */
+/* Chooses the device-profile (and cached-password) directory: /var/lib/syncd/devices for root,
+ * $HOME/.syncd/devices for anyone else. It does not depend on $HOME or $SUDO_USER for root, so the
+ * same daemon uses the same directory whether it was started from a shell with sudo or by systemd.
+ * See identity/profile_dir.h. Never /tmp: this directory holds cached device passwords. If the
+ * chosen directory can't be created, main() fails rather than limping on. */
 static void default_profile_dir(char *out, size_t out_size)
 {
-	const char *home = getenv("HOME");
-	const char *sudo_user = getenv("SUDO_USER");
-	bool is_root = geteuid() == 0;
-
-	if (home && home[0] && (!is_root || (sudo_user && sudo_user[0]))) {
-		snprintf(out, out_size, "%s/.synce-revisited/devices", home);
-		return;
-	}
-
-	snprintf(out, out_size, "%s", SYSTEM_PROFILE_DIR);
-
-	/* Profiles written by an earlier version under root's $HOME won't be
-	 * found at the new location; say so instead of silently "forgetting"
-	 * every device and its cached password. */
-	if (home && home[0]) {
-		char legacy[512];
-		snprintf(legacy, sizeof(legacy), "%s/.synce-revisited/devices", home);
-		if (access(legacy, F_OK) == 0 && access(SYSTEM_PROFILE_DIR, F_OK) != 0)
-			sr_warning("existing device profiles found in %s but this run uses %s — move them "
-				"(or pass --profile-dir %s) to keep known devices and cached passwords",
-				legacy, SYSTEM_PROFILE_DIR, legacy);
-	}
+	profile_dir_default(geteuid() == 0, getenv("HOME"), out, out_size);
 }
 
 static void default_control_socket_path(char *out, size_t out_size)
@@ -247,8 +219,8 @@ static void default_control_socket_path(char *out, size_t out_size)
 	 * environment where $HOME isn't reliably set the same way (or at all)
 	 * as it is for a manually-run `sudo ./syncd --daemon`, so the two ends
 	 * need to agree on a location that depends on neither's environment.
-	 * See udev/synce_control_socket.h. */
-	snprintf(out, out_size, "%s", SYNCE_CONTROL_SOCKET_DEFAULT);
+	 * See udev/syncd_control_socket.h. */
+	snprintf(out, out_size, "%s", SYNCD_CONTROL_SOCKET_DEFAULT);
 }
 
 /* Reads a password from the terminal without echoing it, POSIX termios —
@@ -309,10 +281,10 @@ static pthread_mutex_t g_sessions_lock = PTHREAD_MUTEX_INITIALIZER;
 static int g_dccm_listener = -1;
 static char g_profile_dir[512];
 static const char *g_config_path; /* --config PATH, NULL = the default; the public API reads [api] and [store] from it */
-/* SYNCE_SERIAL_CONNECT_PATH is baked in by CMakeLists.txt as the absolute
- * installed path (CMAKE_INSTALL_FULL_LIBEXECDIR/synce-revisited/
- * synce-serial-connect), the same way udev/85-synce-revisited.rules.in
- * bakes in synce-udev-notify's path — pppd's "connect" program is run
+/* SYNCD_SERIAL_CONNECT_PATH is baked in by CMakeLists.txt as the absolute
+ * installed path (CMAKE_INSTALL_FULL_LIBEXECDIR/syncd/
+ * syncd-serial-connect), the same way udev/85-syncd.rules.in
+ * bakes in syncd-udev-notify's path — pppd's "connect" program is run
  * through /bin/sh -c, which only searches $PATH, and a libexec directory
  * is deliberately NOT on $PATH (it's not meant to be run by a user
  * directly), so a bare command name here silently fails to resolve except
@@ -321,10 +293,10 @@ static const char *g_config_path; /* --config PATH, NULL = the default; the publ
  * $PATH, same as before — only for a manual, non-CMake build (see
  * README.md's `gcc` invocation), where there's no install step to bake a
  * path in from. --connect-helper still overrides either way. */
-#ifndef SYNCE_SERIAL_CONNECT_PATH
-#define SYNCE_SERIAL_CONNECT_PATH "synce-serial-connect"
+#ifndef SYNCD_SERIAL_CONNECT_PATH
+#define SYNCD_SERIAL_CONNECT_PATH "syncd-serial-connect"
 #endif
-static const char *g_connect_helper = SYNCE_SERIAL_CONNECT_PATH; /* accepted for compatibility; the peers
+static const char *g_connect_helper = SYNCD_SERIAL_CONNECT_PATH; /* accepted for compatibility; the peers
                                                                     * file names the helper pppd runs */
 static const char *g_pppd_path = NULL; /* NULL -> the usb-serial provider searches $PATH for "pppd" */
 
@@ -354,7 +326,7 @@ static network_config_t g_net_config;
 static bool g_rapi_probe_enabled = true;
 
 /* RAPI_FUSE_PATH: same absolute-path-baked-in-by-CMake reasoning as
- * SYNCE_SERIAL_CONNECT_PATH above — rapi-fuse is fork+exec'd directly
+ * SYNCD_SERIAL_CONNECT_PATH above — rapi-fuse is fork+exec'd directly
  * (execl(), no shell), which resolves a bare command name via $PATH only,
  * and this project's install bindir isn't assumed to be on it. Falls back
  * to the bare name for a manual, non-CMake build. --fuse-path overrides
@@ -523,7 +495,7 @@ static void fill_session_config(device_session_config_t *config)
 /* A tty handed to us by udev, --scan or --tty. udev's rule and the scan both
  * match the USB-serial (ipaq) driver; a bare --tty leaves the transport open
  * and the connectivity manager picks the first provider that drives a tty. */
-static void fill_tty_candidate(connectivity_candidate_t *candidate, synce_transport_type_t transport,
+static void fill_tty_candidate(connectivity_candidate_t *candidate, syncd_transport_type_t transport,
 	const char *adapter_id, const char *tty_path)
 {
 	memset(candidate, 0, sizeof(*candidate));
@@ -548,7 +520,7 @@ static void slot_state_hook(void *hook_ctx, const device_session_info_t *info)
 	pthread_mutex_lock(&g_sessions_lock);
 	slot->state = info->state;
 	if (info->connection)
-		snprintf(slot->transport, sizeof(slot->transport), "%s", synce_transport_name(info->connection->type));
+		snprintf(slot->transport, sizeof(slot->transport), "%s", syncd_transport_name(info->connection->type));
 	if (info->profile) {
 		snprintf(slot->device_name, sizeof(slot->device_name), "%s", info->profile->name);
 		snprintf(slot->pseudo_guid, sizeof(slot->pseudo_guid), "%s", info->profile->pseudo_guid);
@@ -603,7 +575,7 @@ static void *session_thread_main(void *arg)
 		config.hook_ctx = slot;
 
 		connectivity_candidate_t candidate;
-		fill_tty_candidate(&candidate, SYNCE_TRANSPORT_USB_SERIAL, devpath, tty_path);
+		fill_tty_candidate(&candidate, SYNCD_TRANSPORT_USB_SERIAL, devpath, tty_path);
 		device_session_run(&config, &candidate, &slot->stop_requested);
 
 		pthread_mutex_lock(&g_sessions_lock);
@@ -654,8 +626,8 @@ static int run_daemon(const char *control_socket_path)
 
 	/* Ensure the socket's parent directory exists — mirrors --profile-dir's
 	 * own mkdir -p handling in main(). A real systemd unit should prefer
-	 * RuntimeDirectory=synce-revisited instead (tmpfs-backed, auto-cleaned
-	 * on stop/crash — see udev/synce_control_socket.h); this just keeps a
+	 * RuntimeDirectory=syncd instead (tmpfs-backed, auto-cleaned
+	 * on stop/crash — see udev/syncd_control_socket.h); this just keeps a
 	 * manual `sudo ./syncd --daemon` working without extra setup. */
 	{
 		char socket_dir[512];
@@ -669,7 +641,7 @@ static int run_daemon(const char *control_socket_path)
 	}
 
 	unlink(control_socket_path);
-	int ctrl_fd = socket(AF_UNIX, SOCK_STREAM, 0);
+	int ctrl_fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
 	if (ctrl_fd < 0) {
 		fprintf(stderr, "socket(AF_UNIX) failed: %s\n", strerror(errno));
 		close(g_dccm_listener);
@@ -721,6 +693,7 @@ static int run_daemon(const char *control_socket_path)
 		int client = accept(ctrl_fd, NULL, NULL);
 		if (client < 0)
 			continue;
+		fcntl(client, F_SETFD, FD_CLOEXEC);
 
 		char line[512];
 		ssize_t n = read(client, line, sizeof(line) - 1);
@@ -854,7 +827,7 @@ static int run_daemon(const char *control_socket_path)
 
 /* --- one-shot mode (--tty / --scan) --- */
 
-static int run_one_shot(const char *tty_path, synce_transport_type_t transport)
+static int run_one_shot(const char *tty_path, syncd_transport_type_t transport)
 {
 	signal(SIGINT, handle_shutdown_signal);
 	signal(SIGTERM, handle_shutdown_signal); /* so `kill` also tears down firewall state cleanly */
@@ -871,7 +844,7 @@ static int run_one_shot(const char *tty_path, synce_transport_type_t transport)
 	config.on_state = one_shot_state_hook;
 
 	/* Lets `syncd status` / `syncd partnership ...` find this session too. */
-	bool serving_queries = control_server_start_query_thread(SYNCE_CONTROL_SOCKET_DEFAULT, g_profile_dir);
+	bool serving_queries = control_server_start_query_thread(SYNCD_CONTROL_SOCKET_DEFAULT, g_profile_dir);
 	if (syncd_api_runtime_start(g_config_path, g_profile_dir)) { /* refuses quietly if a daemon already serves api.sock */
 		sync_service_start(g_profile_dir, g_config_path);
 		device_ops_start(g_profile_dir, g_config_path);
@@ -1033,6 +1006,8 @@ int main(int argc, char **argv)
 		return 1;
 	}
 	snprintf(g_profile_dir, sizeof(g_profile_dir), "%s", profile_dir);
+	/* profiles in an older place would otherwise be forgotten silently */
+	profile_dir_report_legacy(profile_dir);
 
 	/* Network manager: always created (it owns the address allocator even when
 	 * no network service is enabled). Stale firewall state from a crashed run
@@ -1092,7 +1067,7 @@ int main(int argc, char **argv)
 	}
 
 	printf("Using tty: %s\n", tty_path);
-	int one_shot_rc = run_one_shot(tty_path, scan ? SYNCE_TRANSPORT_USB_SERIAL : SYNCE_TRANSPORT_UNKNOWN);
+	int one_shot_rc = run_one_shot(tty_path, scan ? SYNCD_TRANSPORT_USB_SERIAL : SYNCD_TRANSPORT_UNKNOWN);
 	connectivity_manager_destroy(g_connectivity);
 	g_connectivity = NULL;
 	network_manager_destroy(g_network);

@@ -7,8 +7,8 @@
  * DOCTYPE declarations, so there are no external or user-defined entities to
  * expand, and it bounds depth and node count. libc only.
  */
-#ifndef SYNCE_REVISITED_DAV_XML_H
-#define SYNCE_REVISITED_DAV_XML_H
+#ifndef SYNCD_DAV_XML_H
+#define SYNCD_DAV_XML_H
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -73,4 +73,4 @@ dav_xml_node_t *dav_xml_next(const dav_xml_node_t *node, const char *ns, const c
 /* Attribute value by (unprefixed) name, or NULL. */
 const char *dav_xml_attr(const dav_xml_node_t *node, const char *name);
 
-#endif /* SYNCE_REVISITED_DAV_XML_H */
+#endif /* SYNCD_DAV_XML_H */

@@ -25,8 +25,8 @@
  * raw answer next to the "is this what librra expects" verdict, and deviations
  * that librra only warns about are reported, not treated as failures.
  */
-#ifndef SYNCE_REVISITED_RRA_WRITE_H
-#define SYNCE_REVISITED_RRA_WRITE_H
+#ifndef SYNCD_RRA_WRITE_H
+#define SYNCD_RRA_WRITE_H
 
 #include "../protocol/rra_protocol.h"
 #include "../wire/rra_data.h"
@@ -107,4 +107,4 @@ rra_status_t rra_write_delete_object(rra_session_t *s, rra_inventory_t *inv, uin
 rra_status_t rra_write_fetch_object(rra_session_t *s, rra_inventory_t *inv, uint32_t type_id, uint32_t object_id,
 	uint8_t **payload, size_t *length, uint32_t *flags, rra_error_packet_t *error);
 
-#endif /* SYNCE_REVISITED_RRA_WRITE_H */
+#endif /* SYNCD_RRA_WRITE_H */

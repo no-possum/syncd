@@ -7,8 +7,8 @@
  * pointer forces a real call. Use it on password buffers after use and before
  * free (roadmap WP2d).
  */
-#ifndef SYNCE_REVISITED_SECURE_H
-#define SYNCE_REVISITED_SECURE_H
+#ifndef SYNCD_SECURE_H
+#define SYNCD_SECURE_H
 
 #include <stddef.h>
 #include <string.h>
@@ -28,4 +28,4 @@ static inline void sr_secure_zero_str(char *s)
 		sr_secure_zero(s, strlen(s) + 1);
 }
 
-#endif /* SYNCE_REVISITED_SECURE_H */
+#endif /* SYNCD_SECURE_H */

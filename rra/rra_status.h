@@ -6,8 +6,8 @@
  * nothing under rra/ may include a rapi/ header. The one place the two meet
  * is sync/rra_pull.c.
  */
-#ifndef SYNCE_REVISITED_RRA_STATUS_H
-#define SYNCE_REVISITED_RRA_STATUS_H
+#ifndef SYNCD_RRA_STATUS_H
+#define SYNCD_RRA_STATUS_H
 
 typedef enum {
 	RRA_OK = 0,
@@ -30,4 +30,4 @@ typedef enum {
 
 const char *rra_status_str(rra_status_t status);
 
-#endif /* SYNCE_REVISITED_RRA_STATUS_H */
+#endif /* SYNCD_RRA_STATUS_H */

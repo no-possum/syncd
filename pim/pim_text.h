@@ -8,8 +8,8 @@
  * "TYPE=WORK,VOICE" and the vCard 2.1 bare form ";WORK;VOICE".
  * Never reads outside the buffer; limits are fixed (see below).
  */
-#ifndef SYNCE_REVISITED_PIM_TEXT_H
-#define SYNCE_REVISITED_PIM_TEXT_H
+#ifndef SYNCD_PIM_TEXT_H
+#define SYNCD_PIM_TEXT_H
 
 #include "pim_buf.h"
 
@@ -55,4 +55,4 @@ char *pim_text_unescape(const char *value);
 char **pim_text_split(const char *value, char sep, size_t *count);
 void pim_text_free_parts(char **parts, size_t count);
 
-#endif /* SYNCE_REVISITED_PIM_TEXT_H */
+#endif /* SYNCD_PIM_TEXT_H */

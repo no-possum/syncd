@@ -13,11 +13,11 @@
 #include <sys/socket.h>
 #include <unistd.h>
 
-static const char *test_dir = "/tmp/synce_test_orchestrator_registry";
+static const char *test_dir = "/tmp/syncd_test_orchestrator_registry";
 
 static void reset_test_dir(void)
 {
-	system("rm -rf /tmp/synce_test_orchestrator_registry && mkdir -p /tmp/synce_test_orchestrator_registry");
+	system("rm -rf /tmp/syncd_test_orchestrator_registry && mkdir -p /tmp/syncd_test_orchestrator_registry");
 }
 
 /* Builds a fake info packet, matching the layout confirmed in
@@ -326,9 +326,9 @@ static void test_connection_descriptor_metadata(void)
 	pthread_t thread;
 	pthread_create(&thread, NULL, fake_device_thread, &args);
 
-	synce_connection_t c;
+	syncd_connection_t c;
 	memset(&c, 0, sizeof(c));
-	c.type = SYNCE_TRANSPORT_IRDA_IRCOMM;
+	c.type = SYNCD_TRANSPORT_IRDA_IRCOMM;
 	snprintf(c.provider_id, sizeof(c.provider_id), "ircomm");
 	snprintf(c.adapter_id, sizeof(c.adapter_id), "irda0");
 	snprintf(c.interface_name, sizeof(c.interface_name), "ppp1");
@@ -357,7 +357,7 @@ static void test_connection_descriptor_metadata(void)
 	struct fake_device_args args2 = { .bind_ip = "127.0.0.7", .device_name = "IrJornada", .pw_key = 0 };
 	pthread_create(&thread, NULL, fake_device_thread, &args2);
 	memset(&c, 0, sizeof(c));
-	c.type = SYNCE_TRANSPORT_USB_SERIAL;
+	c.type = SYNCD_TRANSPORT_USB_SERIAL;
 	snprintf(c.provider_id, sizeof(c.provider_id), "usb-serial");
 	snprintf(c.adapter_id, sizeof(c.adapter_id), "/devices/usb1/1-1/ttyUSB0");
 	snprintf(c.interface_name, sizeof(c.interface_name), "ppp0");

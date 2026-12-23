@@ -15,8 +15,8 @@
  * given body on the open session). rra-write supplies a RAPI-backed runner;
  * the tests supply one that talks to a fake device.
  */
-#ifndef SYNCE_REVISITED_RRA_WRITE_RUNS_H
-#define SYNCE_REVISITED_RRA_WRITE_RUNS_H
+#ifndef SYNCD_RRA_WRITE_RUNS_H
+#define SYNCD_RRA_WRITE_RUNS_H
 
 #include <signal.h>
 #include "rra_transaction.h"
@@ -173,4 +173,4 @@ typedef struct {
 rra_status_t rra_write_selftest(rra_tx_runner_fn run, void *runner_ctx, const rra_selftest_options_t *options,
 	rra_selftest_report_t *report);
 
-#endif /* SYNCE_REVISITED_RRA_WRITE_RUNS_H */
+#endif /* SYNCD_RRA_WRITE_RUNS_H */

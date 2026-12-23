@@ -21,8 +21,8 @@ sudo usermod -aG syncd $USER
 
 Log out and in again (or `newgrp syncd`), then start syncd the way you normally do, for example `sudo ./build/syncd --daemon`.
 
-- [ ] The log has `store: /var/lib/syncd` and `api: serving JSON-RPC on /run/synce-revisited/api.sock (mode 0660)`.
-- [ ] `ls -l /run/synce-revisited/api.sock` shows `srw-rw---- root syncd`.
+- [ ] The log has `store: /var/lib/syncd` and `api: serving JSON-RPC on /run/syncd/api.sock (mode 0660)`.
+- [ ] `ls -l /run/syncd/api.sock` shows `srw-rw---- root syncd`.
 - [ ] `sudo ls -ld /var/lib/syncd` shows `drwx------ root`.
 
 If the log instead warns that group 'syncd' does not exist, the group was created after syncd started: restart syncd.

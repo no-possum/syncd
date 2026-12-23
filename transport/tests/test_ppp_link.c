@@ -75,11 +75,11 @@ static void write_immediately_failing_pppd(const char *path)
 
 static void test_open_success_and_close(void)
 {
-	const char *fake_pppd = "/tmp/synce_test_fake_pppd.sh";
+	const char *fake_pppd = "/tmp/syncd_test_fake_pppd.sh";
 	write_fake_pppd(fake_pppd, 30);
 
 	ppp_link_t *link = NULL;
-	ppp_link_open_result_t r = ppp_link_open("/dev/ttyUSB0", NULL, "synce-test-link",
+	ppp_link_open_result_t r = ppp_link_open("/dev/ttyUSB0", NULL, "syncd-test-link",
 		fake_pppd, "/bin/true", 1 /* short grace period for a fast test */, &link);
 
 	assert(r == PPP_LINK_OK);
@@ -99,12 +99,12 @@ static void test_open_success_and_close(void)
 
 static void test_open_with_addresses(void)
 {
-	const char *fake_pppd = "/tmp/synce_test_fake_pppd_addr.sh";
+	const char *fake_pppd = "/tmp/syncd_test_fake_pppd_addr.sh";
 	write_fake_pppd(fake_pppd, 30);
 
 	ppp_link_t *link = NULL;
 	ppp_link_open_result_t r = ppp_link_open_with_addresses("/dev/ttyUSB0", "192.168.131.3", "192.168.131.131",
-		"synce-test-link", fake_pppd, 1, &link);
+		"syncd-test-link", fake_pppd, 1, &link);
 	assert(r == PPP_LINK_OK && link != NULL);
 	assert(strcmp(ppp_link_local_ip(link), "192.168.131.3") == 0);
 	assert(strcmp(ppp_link_remote_ip(link), "192.168.131.131") == 0);
@@ -114,7 +114,7 @@ static void test_open_with_addresses(void)
 	ppp_link_close(link);
 
 	/* Loopback does carry 127.0.0.1, so the lookup itself works. */
-	r = ppp_link_open_with_addresses("/dev/ttyUSB0", "127.0.0.1", "127.0.0.2", "synce-test-link", fake_pppd, 1, &link);
+	r = ppp_link_open_with_addresses("/dev/ttyUSB0", "127.0.0.1", "127.0.0.2", "syncd-test-link", fake_pppd, 1, &link);
 	assert(r == PPP_LINK_OK);
 	assert(ppp_link_interface(link, ifname, sizeof(ifname)) && strcmp(ifname, "lo") == 0);
 	ppp_link_close(link);
@@ -129,11 +129,11 @@ static void test_open_with_addresses(void)
 
 static void test_open_reports_early_exit(void)
 {
-	const char *fake_pppd = "/tmp/synce_test_fake_pppd_fail.sh";
+	const char *fake_pppd = "/tmp/syncd_test_fake_pppd_fail.sh";
 	write_immediately_failing_pppd(fake_pppd);
 
 	ppp_link_t *link = NULL;
-	ppp_link_open_result_t r = ppp_link_open("/dev/ttyUSB0", NULL, "synce-test-link",
+	ppp_link_open_result_t r = ppp_link_open("/dev/ttyUSB0", NULL, "syncd-test-link",
 		fake_pppd, "/bin/true", 1, &link);
 
 	assert(r == PPP_LINK_EXITED_EARLY);

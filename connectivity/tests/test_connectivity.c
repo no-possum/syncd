@@ -14,7 +14,7 @@
 #include <time.h>
 #include <unistd.h>
 
-#define ARGS_FILE "/tmp/synce_test_ppp_session.args"
+#define ARGS_FILE "/tmp/syncd_test_ppp_session.args"
 #define TEST_PORT 19911
 
 static void write_script(const char *path, const char *body)
@@ -48,7 +48,7 @@ static double now_s(void)
 
 static void test_argv_order_matches_the_proven_invocation(void)
 {
-	const char *fake = "/tmp/synce_test_fake_pppd_args.sh";
+	const char *fake = "/tmp/syncd_test_fake_pppd_args.sh";
 	unlink(ARGS_FILE);
 	write_script(fake, "echo \"$@\" > " ARGS_FILE "\nexec sleep 30");
 
@@ -61,7 +61,7 @@ static void test_argv_order_matches_the_proven_invocation(void)
 	c.remote_ip = "192.168.131.129";
 	c.dns_ip = "192.168.131.1";
 	c.link_name = "t";
-	c.peer_name = "synce-revisited";
+	c.peer_name = "syncd";
 	const char *extra[] = { "debug", NULL };
 	c.extra_args = extra;
 	c.grace_period_seconds = 1;
@@ -69,7 +69,7 @@ static void test_argv_order_matches_the_proven_invocation(void)
 	ppp_session_t *s = NULL;
 	assert(ppp_session_open(&c, &s) == PPP_SESSION_OK);
 	assert(strcmp(slurp_line(ARGS_FILE),
-		"/dev/ttyUSB0 115200 192.168.131.1:192.168.131.129 ms-dns 192.168.131.1 linkname t call synce-revisited debug") == 0);
+		"/dev/ttyUSB0 115200 192.168.131.1:192.168.131.129 ms-dns 192.168.131.1 linkname t call syncd debug") == 0);
 	assert(strcmp(ppp_session_local_ip(s), "192.168.131.1") == 0);
 	assert(ppp_session_is_alive(s) && ppp_session_pid(s) > 0);
 	assert(ppp_session_interface(s)[0] == '\0'); /* unknown until ready */
@@ -88,7 +88,7 @@ static void test_bad_config_and_early_exit(void)
 	assert(ppp_session_open(&c, &s) == PPP_SESSION_BAD_CONFIG && !s);
 	assert(ppp_session_open(NULL, &s) == PPP_SESSION_BAD_CONFIG);
 
-	const char *fake = "/tmp/synce_test_fake_pppd_fail2.sh";
+	const char *fake = "/tmp/syncd_test_fake_pppd_fail2.sh";
 	write_script(fake, "exit 1");
 	memset(&c, 0, sizeof(c));
 	c.pppd_path = fake;
@@ -105,7 +105,7 @@ static void test_bad_config_and_early_exit(void)
 
 static void test_close_escalates_to_sigkill(void)
 {
-	const char *fake = "/tmp/synce_test_fake_pppd_stubborn.sh";
+	const char *fake = "/tmp/syncd_test_fake_pppd_stubborn.sh";
 	write_script(fake, "trap '' TERM\nwhile :; do sleep 1; done");
 	ppp_config_t c;
 	memset(&c, 0, sizeof(c));
@@ -129,7 +129,7 @@ static void test_wait_ready_paths(void)
 
 	/* A pppd that dies after the grace period: wait_ready must notice, not
 	 * burn the whole timeout. */
-	const char *fake = "/tmp/synce_test_fake_pppd_dies.sh";
+	const char *fake = "/tmp/syncd_test_fake_pppd_dies.sh";
 	write_script(fake, "sleep 2\nexit 0");
 	ppp_config_t c;
 	memset(&c, 0, sizeof(c));
@@ -174,23 +174,23 @@ static void test_registry_and_descriptor(void)
 	assert(connectivity_registry_count() == 1);
 	assert(connectivity_registry_find(USB_SERIAL_PROVIDER_NAME)->context == &cfg);
 	assert(connectivity_registry_find("irda-ircomm") == NULL); /* scaffolded, not registered */
-	assert(connectivity_registry_find_by_transport(SYNCE_TRANSPORT_USB_SERIAL));
-	assert(connectivity_registry_find_by_transport(SYNCE_TRANSPORT_IRDA_IRCOMM) == NULL);
+	assert(connectivity_registry_find_by_transport(SYNCD_TRANSPORT_USB_SERIAL));
+	assert(connectivity_registry_find_by_transport(SYNCD_TRANSPORT_IRDA_IRCOMM) == NULL);
 	assert(connectivity_registry_at(1) == NULL);
 
-	synce_connection_t c;
+	syncd_connection_t c;
 	memset(&c, 0, sizeof(c));
 	char buf[64];
-	synce_connection_describe(&c, buf, sizeof(buf));
+	syncd_connection_describe(&c, buf, sizeof(buf));
 	assert(strcmp(buf, "unknown:?") == 0);
-	c.type = SYNCE_TRANSPORT_USB_SERIAL;
+	c.type = SYNCD_TRANSPORT_USB_SERIAL;
 	snprintf(c.tty_path, sizeof(c.tty_path), "/dev/ttyUSB0");
-	synce_connection_describe(&c, buf, sizeof(buf));
+	syncd_connection_describe(&c, buf, sizeof(buf));
 	assert(strcmp(buf, "usb-serial:/dev/ttyUSB0") == 0);
-	c.type = SYNCE_TRANSPORT_IRDA_IRCOMM;
+	c.type = SYNCD_TRANSPORT_IRDA_IRCOMM;
 	c.tty_path[0] = '\0';
 	snprintf(c.interface_name, sizeof(c.interface_name), "ppp1");
-	synce_connection_describe(&c, buf, sizeof(buf));
+	syncd_connection_describe(&c, buf, sizeof(buf));
 	assert(strcmp(buf, "irda-ircomm:ppp1") == 0); /* no tty required downstream */
 	connectivity_registry_reset();
 	printf("ok: provider registry (dups/lookup) and transport-neutral descriptor (no tty required)\n");
@@ -210,7 +210,7 @@ static void test_usb_serial_addressing_and_open(void)
 	usb_serial_addresses(5, "10.0.0", l, r);
 	assert(strcmp(l, "10.0.0.6") == 0 && strcmp(r, "10.0.0.134") == 0);
 
-	const char *fake = "/tmp/synce_test_fake_pppd_usb.sh";
+	const char *fake = "/tmp/syncd_test_fake_pppd_usb.sh";
 	unlink(ARGS_FILE);
 	write_script(fake, "echo \"$@\" > " ARGS_FILE "\nexec sleep 30");
 
@@ -221,44 +221,44 @@ static void test_usb_serial_addressing_and_open(void)
 	const connectivity_provider_ops_t *ops = usb_serial_provider_ops();
 	assert(ops->capabilities & CONNECTIVITY_CAP_NEEDS_CONNECT_HELPER);
 
-	synce_connection_t conn;
+	syncd_connection_t conn;
 	connectivity_target_t bad = { .device_path = "/dev/ttyUSB" };
 	assert(ops->open(&cfg, &bad, &conn) == CONNECTIVITY_OPEN_BAD_TARGET);
 	connectivity_target_t none = { 0 };
 	assert(ops->open(&cfg, &none, &conn) == CONNECTIVITY_OPEN_BAD_TARGET);
 
-	connectivity_target_t t = { .adapter_id = "usb-1.2", .device_path = "/dev/ttyUSB0", .link_name = "synce-test" };
+	connectivity_target_t t = { .adapter_id = "usb-1.2", .device_path = "/dev/ttyUSB0", .link_name = "syncd-test" };
 	assert(ops->open(&cfg, &t, &conn) == CONNECTIVITY_OPEN_OK);
-	assert(conn.type == SYNCE_TRANSPORT_USB_SERIAL);
+	assert(conn.type == SYNCD_TRANSPORT_USB_SERIAL);
 	assert(strcmp(conn.provider_id, "usb-serial") == 0 && strcmp(conn.adapter_id, "usb-1.2") == 0);
 	assert(strcmp(conn.tty_path, "/dev/ttyUSB0") == 0);
 	assert(strcmp(conn.local_ip, "192.168.131.1") == 0 && strcmp(conn.remote_ip, "192.168.131.129") == 0);
 	assert(!conn.has_ip && conn.interface_name[0] == '\0'); /* not verified until wait_ready */
 	assert(ops->is_alive(&cfg, &conn));
 	assert(strcmp(slurp_line(ARGS_FILE),
-		"/dev/ttyUSB0 115200 192.168.131.1:192.168.131.129 ms-dns 192.168.131.1 linkname synce-test call synce-revisited") == 0);
+		"/dev/ttyUSB0 115200 192.168.131.1:192.168.131.129 ms-dns 192.168.131.1 linkname syncd-test call syncd") == 0);
 	ops->close(&cfg, &conn);
 	assert(conn.provider_context == NULL && !conn.has_ip);
 
 	/* Phase 2: the address pair comes from the allocator via the target. With
 	 * the legacy pair for ttyUSB0, pppd's command line is byte-identical. */
 	unlink(ARGS_FILE);
-	connectivity_target_t leased = { .device_path = "/dev/ttyUSB0", .link_name = "synce-test",
+	connectivity_target_t leased = { .device_path = "/dev/ttyUSB0", .link_name = "syncd-test",
 		.local_ip = "192.168.131.1", .remote_ip = "192.168.131.129" };
 	assert(ops->open(&cfg, &leased, &conn) == CONNECTIVITY_OPEN_OK);
 	assert(strcmp(slurp_line(ARGS_FILE),
-		"/dev/ttyUSB0 115200 192.168.131.1:192.168.131.129 ms-dns 192.168.131.1 linkname synce-test call synce-revisited") == 0);
+		"/dev/ttyUSB0 115200 192.168.131.1:192.168.131.129 ms-dns 192.168.131.1 linkname syncd-test call syncd") == 0);
 	ops->close(&cfg, &conn);
 
 	/* A different leased pair is used as given (and ms-dns follows the host side),
 	 * even for a tty whose name carries no number. */
 	unlink(ARGS_FILE);
-	connectivity_target_t other = { .device_path = "/dev/ttyACM", .link_name = "synce-test",
+	connectivity_target_t other = { .device_path = "/dev/ttyACM", .link_name = "syncd-test",
 		.local_ip = "192.168.131.2", .remote_ip = "192.168.131.130" };
 	assert(ops->open(&cfg, &other, &conn) == CONNECTIVITY_OPEN_OK);
 	assert(strcmp(conn.local_ip, "192.168.131.2") == 0 && strcmp(conn.remote_ip, "192.168.131.130") == 0);
 	assert(strcmp(slurp_line(ARGS_FILE),
-		"/dev/ttyACM 115200 192.168.131.2:192.168.131.130 ms-dns 192.168.131.2 linkname synce-test call synce-revisited") == 0);
+		"/dev/ttyACM 115200 192.168.131.2:192.168.131.130 ms-dns 192.168.131.2 linkname syncd-test call syncd") == 0);
 	ops->close(&cfg, &conn);
 
 	/* Half a pair is a caller bug, not something to guess around. */

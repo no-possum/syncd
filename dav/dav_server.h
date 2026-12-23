@@ -24,8 +24,8 @@
  * This library links the store and libc. It includes no RRA, RAPI, codec or
  * API header; the daemon glue (dav_runtime) connects it to the API's events.
  */
-#ifndef SYNCE_REVISITED_DAV_SERVER_H
-#define SYNCE_REVISITED_DAV_SERVER_H
+#ifndef SYNCD_DAV_SERVER_H
+#define SYNCD_DAV_SERVER_H
 
 #include "../store/syncd_store.h"
 #include "dav_config.h"
@@ -60,4 +60,4 @@ void dav_server_handle(void *ctx, const dav_http_request_t *req, dav_http_respon
  * that is a valid store uid, otherwise "x-" + 40 hex digits of its SHA-256. */
 void dav_resource_uid(const char *resource_name, char uid[STORE_UID_SIZE]);
 
-#endif /* SYNCE_REVISITED_DAV_SERVER_H */
+#endif /* SYNCD_DAV_SERVER_H */

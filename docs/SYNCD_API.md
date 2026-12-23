@@ -4,7 +4,7 @@ API version 0.1 (unstable until Syncd 1.0). Design and rationale: `SYNCD_API_AND
 
 ## Connecting
 
-- Unix stream socket `/run/synce-revisited/api.sock` (`[api] socket`).
+- Unix stream socket `/run/syncd/api.sock` (`[api] socket`).
 - One JSON-RPC 2.0 message per line, UTF-8, at most 1 MiB per message.
 - The first call must be `syncd.hello`. Messages without an `id` coming from the daemon are events.
 - Who you are is taken from the kernel, not from the message.
@@ -36,7 +36,7 @@ syncd-api watch                    # prints events until Ctrl-C
 syncd-api call syncd.describe      # every method, its role, and whether you may call it
 ```
 
-By hand: `socat - UNIX-CONNECT:/run/synce-revisited/api.sock`, then type
+By hand: `socat - UNIX-CONNECT:/run/syncd/api.sock`, then type
 
 ```
 {"jsonrpc":"2.0","id":1,"method":"syncd.hello","params":{"client":"me","api":"0"}}

@@ -15,8 +15,8 @@
  * two near-identical copies (which is what transport/control/dccm_control.c
  * had until this refactor).
  */
-#ifndef SYNCE_REVISITED_PASSWORD_CODEC_H
-#define SYNCE_REVISITED_PASSWORD_CODEC_H
+#ifndef SYNCD_PASSWORD_CODEC_H
+#define SYNCD_PASSWORD_CODEC_H
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -32,4 +32,4 @@ bool password_codec_send(int fd, const char *ascii_password, uint8_t key);
  * error and returns false without touching the socket. */
 bool password_codec_recv_reply(int fd, size_t reply_size, int timeout_seconds, bool *out_correct);
 
-#endif /* SYNCE_REVISITED_PASSWORD_CODEC_H */
+#endif /* SYNCD_PASSWORD_CODEC_H */

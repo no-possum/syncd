@@ -1,6 +1,6 @@
 /* pim_internal.h — shared by the three record decoders; not a public header. */
-#ifndef SYNCE_REVISITED_PIM_INTERNAL_H
-#define SYNCE_REVISITED_PIM_INTERNAL_H
+#ifndef SYNCD_PIM_INTERNAL_H
+#define SYNCD_PIM_INTERNAL_H
 
 #include "pim.h"
 
@@ -48,4 +48,4 @@ void pim_decode_contact(pim_ctx_t *c);
 void pim_decode_appointment(pim_ctx_t *c);
 void pim_decode_task(pim_ctx_t *c);
 
-#endif /* SYNCE_REVISITED_PIM_INTERNAL_H */
+#endif /* SYNCD_PIM_INTERNAL_H */

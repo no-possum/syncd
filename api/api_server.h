@@ -15,8 +15,8 @@
  * read its events fast enough loses events, is told so with one
  * "events.overflow" event, and resynchronises from store.changes.
  */
-#ifndef SYNCE_REVISITED_API_SERVER_H
-#define SYNCE_REVISITED_API_SERVER_H
+#ifndef SYNCD_API_SERVER_H
+#define SYNCD_API_SERVER_H
 
 #include "api_core.h"
 
@@ -38,4 +38,4 @@ void syncd_api_server_stop(syncd_api_server_t *server);
 /* The role this configuration gives to a local user. Exposed for tests. */
 api_role_t syncd_api_role_for(const syncd_api_config_t *config, uid_t uid, gid_t gid);
 
-#endif /* SYNCE_REVISITED_API_SERVER_H */
+#endif /* SYNCD_API_SERVER_H */

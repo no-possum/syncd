@@ -1,4 +1,4 @@
-# SynCE Revisited — udev rule for CE3/HPC2000-class serial devices (the
+# Syncd — udev rule for CE3/HPC2000-class serial devices (the
 # kernel's ipaq USB-serial driver). Ported from the original SynCE
 # project's 85-synce.rules.in; matches by DRIVER, not USB vendor/product ID
 # (per this project's "deliberately dumb candidate device" design — see
@@ -10,28 +10,28 @@
 # rndis_host plus USB interface class/subclass/protocol) is intentionally
 # left out until that transport exists here.
 #
-# ID_SYNCE_DEVICE=1 is not consumed by anything in this project yet — it's
+# ID_SYNCD_DEVICE=1 is not consumed by anything in this project yet — it's
 # a forward-looking tag for a future GVFS/KIO volume-monitor layer, mirroring
 # how GVFS's own MTP/PTP backends key off ID_MTP_DEVICE=1. Costs nothing to
 # set now.
 
-SUBSYSTEM!="tty", GOTO="synce_revisited_ipaq_end"
+SUBSYSTEM!="tty", GOTO="syncd_ipaq_end"
 
 # Multi-port ipaq bridges expose 1 or 2 ports depending on bNumEndpoints
 # (always 1 or 2, per the ipaq driver); only port_number=1 matters in the
-# 2-port case, exactly as in the original rule. Tag with ENV{synce_revisited}
+# 2-port case, exactly as in the original rule. Tag with ENV{syncd}
 # on add so a later `remove` event can match the same device without needing
 # these ATTRS again — they may not be available by the time remove fires.
 # This is the original rule's own stated reasoning: "matching on removal is
 # tricky, so just look for the env variable."
-DRIVERS=="ipaq", ATTRS{bNumEndpoints}=="",        ENV{synce_revisited}="serial", ENV{ID_SYNCE_DEVICE}="1"
-DRIVERS=="ipaq", ATTRS{bNumEndpoints}=="0[0123]", ENV{synce_revisited}="serial", ENV{ID_SYNCE_DEVICE}="1"
-DRIVERS=="ipaq", ATTRS{port_number}=="1",         ENV{synce_revisited}="serial", ENV{ID_SYNCE_DEVICE}="1"
+DRIVERS=="ipaq", ATTRS{bNumEndpoints}=="",        ENV{syncd}="serial", ENV{ID_SYNCD_DEVICE}="1"
+DRIVERS=="ipaq", ATTRS{bNumEndpoints}=="0[0123]", ENV{syncd}="serial", ENV{ID_SYNCD_DEVICE}="1"
+DRIVERS=="ipaq", ATTRS{port_number}=="1",         ENV{syncd}="serial", ENV{ID_SYNCD_DEVICE}="1"
 
 # Unconditional on ACTION, matching the original: this fires on both add and
-# remove (relying on the persisted ENV{synce_revisited} tag for remove, since
+# remove (relying on the persisted ENV{syncd} tag for remove, since
 # the ATTRS{} lines above may not re-match once removal is underway); the
 # notify helper itself branches on $ACTION to decide ATTACH vs REMOVE.
-ENV{synce_revisited}=="serial", RUN+="@SYNCE_NOTIFY_HELPER@"
+ENV{syncd}=="serial", RUN+="@SYNCD_NOTIFY_HELPER@"
 
-LABEL="synce_revisited_ipaq_end"
+LABEL="syncd_ipaq_end"

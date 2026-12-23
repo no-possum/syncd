@@ -51,7 +51,7 @@
  *   --list               list every reported object id in the report
  *   --strict-chunks      treat chunk pad-bit mismatches as errors
  *
- * Credentials: --password-fd N / -W / $SYNCE_REVISITED_PASSWORD, -k KEY
+ * Credentials: --password-fd N / -W / $SYNCD_PASSWORD, -k KEY
  * (see tool_creds.h). Never on argv.
  *
  * Exit status: 0 every selected stream fully read; 1 transaction failed;

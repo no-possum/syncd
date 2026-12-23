@@ -4,8 +4,8 @@
  * SYNTHETIC: they follow the layout and property ids librra documents and are
  * not captures from any device.
  */
-#ifndef SYNCE_REVISITED_PIM_RECORD_BUILDER_H
-#define SYNCE_REVISITED_PIM_RECORD_BUILDER_H
+#ifndef SYNCD_PIM_RECORD_BUILDER_H
+#define SYNCD_PIM_RECORD_BUILDER_H
 
 #include <assert.h>
 #include <stdint.h>
@@ -110,4 +110,4 @@ static inline uint64_t rb_ft(int y, int m, int d, int hh, int mm, int ss)
 	return (uint64_t)((days * 86400 + hh * 3600 + mm * 60 + ss) * 10000000LL);
 }
 
-#endif /* SYNCE_REVISITED_PIM_RECORD_BUILDER_H */
+#endif /* SYNCD_PIM_RECORD_BUILDER_H */

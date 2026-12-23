@@ -32,8 +32,8 @@
  *     read. Otherwise the caller reads whatever that verb's response
  *     contains from rapi_session_recv_buffer().
  */
-#ifndef SYNCE_REVISITED_RAPI_SESSION_H
-#define SYNCE_REVISITED_RAPI_SESSION_H
+#ifndef SYNCD_RAPI_SESSION_H
+#define SYNCD_RAPI_SESSION_H
 
 #include "../wire/rapi_buffer.h"
 
@@ -114,4 +114,4 @@ bool rapi_session_recv_frame(rapi_session_t *session, int timeout_seconds);
  * the connection into a stream. Owned by the session. */
 int rapi_session_fd(const rapi_session_t *session);
 
-#endif /* SYNCE_REVISITED_RAPI_SESSION_H */
+#endif /* SYNCD_RAPI_SESSION_H */

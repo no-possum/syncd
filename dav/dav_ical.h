@@ -18,8 +18,8 @@
  * A client that gets a few extra objects filters them itself; a client that
  * misses one loses data, so the errors only go one way.
  */
-#ifndef SYNCE_REVISITED_DAV_ICAL_H
-#define SYNCE_REVISITED_DAV_ICAL_H
+#ifndef SYNCD_DAV_ICAL_H
+#define SYNCD_DAV_ICAL_H
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -89,4 +89,4 @@ typedef struct {
 bool dav_text_prop_match(const char *text, size_t len, const char *component, const char *prop,
 	const dav_text_match_t *match);
 
-#endif /* SYNCE_REVISITED_DAV_ICAL_H */
+#endif /* SYNCD_DAV_ICAL_H */

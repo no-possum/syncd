@@ -25,8 +25,8 @@
  * (1)-(2); (3) is necessarily verb-specific and belongs in each op-family
  * module built on top of this one (see rapi/ops, architecture doc section 2.5).
  */
-#ifndef SYNCE_REVISITED_RAPI_BUFFER_H
-#define SYNCE_REVISITED_RAPI_BUFFER_H
+#ifndef SYNCD_RAPI_BUFFER_H
+#define SYNCD_RAPI_BUFFER_H
 
 #include "../../support/wstr.h"
 
@@ -167,4 +167,4 @@ typedef struct {
  * them. */
 bool rapi_buffer_read_response_header(rapi_buffer_t *buf, rapi_response_header_t *header);
 
-#endif /* SYNCE_REVISITED_RAPI_BUFFER_H */
+#endif /* SYNCD_RAPI_BUFFER_H */

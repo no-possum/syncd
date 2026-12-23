@@ -15,7 +15,7 @@
  * all (an empty name would otherwise sanitize to a near-empty filename in
  * device_registry.c, and isn't something a user could recognize their
  * device by anyway). */
-static void build_profile(const dccm_device_info_t *info, const synce_connection_t *connection,
+static void build_profile(const dccm_device_info_t *info, const syncd_connection_t *connection,
 	const char *accepted_password, device_profile_t *out_profile)
 {
 	memset(out_profile, 0, sizeof(*out_profile));
@@ -46,9 +46,9 @@ static void build_profile(const dccm_device_info_t *info, const synce_connection
 	if (connection->tty_path[0])
 		strncpy(out_profile->transport_hint, connection->tty_path, sizeof(out_profile->transport_hint) - 1);
 	else
-		synce_connection_describe(connection, out_profile->transport_hint, sizeof(out_profile->transport_hint));
+		syncd_connection_describe(connection, out_profile->transport_hint, sizeof(out_profile->transport_hint));
 
-	strncpy(out_profile->last_transport, synce_transport_name(connection->type),
+	strncpy(out_profile->last_transport, syncd_transport_name(connection->type),
 		sizeof(out_profile->last_transport) - 1);
 	strncpy(out_profile->last_provider, connection->provider_id, sizeof(out_profile->last_provider) - 1);
 	strncpy(out_profile->last_interface, connection->interface_name, sizeof(out_profile->last_interface) - 1);
@@ -65,7 +65,7 @@ static void build_profile(const dccm_device_info_t *info, const synce_connection
  * must resolve the conflict and re-run resolution from scratch, this
  * module doesn't keep a colliding connection alive for them to inspect). */
 static orchestrator_result_t finish_with_profile(dccm_control_conn_t *conn, const dccm_device_info_t *info,
-	const synce_connection_t *connection, const char *accepted_password,
+	const syncd_connection_t *connection, const char *accepted_password,
 	const char *profile_dir, orchestrator_result_t success_result, orchestrator_outcome_t *out_outcome)
 {
 	build_profile(info, connection, accepted_password, &out_outcome->profile);
@@ -84,7 +84,7 @@ static orchestrator_result_t finish_with_profile(dccm_control_conn_t *conn, cons
 	return success_result;
 }
 
-orchestrator_result_t session_orchestrator_resolve_connection(int listener_fd, const synce_connection_t *connection,
+orchestrator_result_t session_orchestrator_resolve_connection(int listener_fd, const syncd_connection_t *connection,
 	const char *profile_dir, bool send_trigger, int handshake_timeout_seconds,
 	orchestrator_outcome_t *out_outcome)
 {
@@ -198,9 +198,9 @@ orchestrator_result_t session_orchestrator_resolve(int listener_fd, const char *
 	const char *remote_ip, const char *profile_dir, bool send_trigger, int handshake_timeout_seconds,
 	orchestrator_outcome_t *out_outcome)
 {
-	synce_connection_t connection;
+	syncd_connection_t connection;
 	memset(&connection, 0, sizeof(connection));
-	connection.type = SYNCE_TRANSPORT_UNKNOWN;
+	connection.type = SYNCD_TRANSPORT_UNKNOWN;
 	if (tty_path) {
 		snprintf(connection.tty_path, sizeof(connection.tty_path), "%s", tty_path);
 		snprintf(connection.adapter_id, sizeof(connection.adapter_id), "%s", tty_path);

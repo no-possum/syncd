@@ -63,7 +63,7 @@ Findings from the tree, so the design starts from facts.
 | Dependencies | libc, pthreads, libfuse3. Nothing else. No JSON, no database, no HTTP. | Anything we add is a real choice. JSON and HTTP can be small in-tree code. The database is decision 1. |
 | Storage convention | Flat `key=value` text files, written with temp file + fsync + rename (`device_registry`, `.sync` sidecars, `rra_store`). In-tree SHA-256. | The store's blob side reuses this exactly. |
 | Raw capture | `rra/store`: `<root>/<device>/<datastore>/<oid8>.meta` and `<oid8>-<sha16>.bin`. Hardware-proven today (3 File objects). | Kept as the model for blobs and as an import source. It is keyed by device object id, which cannot be the long-term identity (section 4.2). |
-| Control socket | `/run/synce-revisited/control.sock`, mode 0600, line protocol. One-way `ATTACH`/`REMOVE` from the udev shim; request/reply `PING`, `STATUS`, `PASSWORD` for the CLI. | Stays for udev. The CLI verbs move to the API (section 8.1). |
+| Control socket | `/run/syncd/control.sock`, mode 0600, line protocol. One-way `ATTACH`/`REMOVE` from the udev shim; request/reply `PING`, `STATUS`, `PASSWORD` for the CLI. | Stays for udev. The CLI verbs move to the API (section 8.1). |
 | CLI | `syncd status`, `devices`, `password`, `partnership`, `sync`. For anything that touches the device, the CLI opens **its own RAPI session**, reading the device password from the root-only registry. | This is why every command needs `sudo`, and it means two processes can talk RAPI to one device at once. Under this design the daemon performs device operations and the CLI becomes a thin, non-root client. |
 | Sync settings | `sync_prefs`: global `[services.sync]` switches, per-device `.sync` sidecar, partnership records. | Becomes the backing of the `sync.*` and `partnership.*` API methods unchanged. |
 | RRA engine | `rra/` links only `support`; `sync/rra_pull.c` is the single RAPI+RRA meeting point; objects reach a sink callback. | The store plugs in as the sink. `rra/` stays independent. |
@@ -226,7 +226,7 @@ Recommendation: **A**. D-Bus is not ruled out: a desktop environment that wants 
 
 ### 6.2 Socket and framing
 
-- Path `/run/synce-revisited/api.sock`, mode 0660, group `syncd` (configurable).
+- Path `/run/syncd/api.sock`, mode 0660, group `syncd` (configurable).
 - UTF-8, one JSON-RPC 2.0 message per line. Requests carry `id`; events arrive as notifications without `id`.
 - Small binary values (PIM raw payloads) are base64 strings. Large content (file bodies) is read and written in chunks with `store.blob.read` / `store.blob.write`, at most 256 KiB per call, so no message is unbounded. Passing a file descriptor over the socket is a possible later optimisation.
 - Limits: 1 MiB per message, 32 clients, idle clients kept; a client whose event queue overflows gets one `events.overflow` notification and must resync from the change feed.
@@ -262,7 +262,7 @@ Anyone else cannot open the socket at all (file mode). Rules that hold for every
 ```toml
 [api]
 enabled = true
-socket = "/run/synce-revisited/api.sock"
+socket = "/run/syncd/api.sock"
 socket_group = "syncd"
 socket_mode = "0660"
 # admin_group = "sudo"

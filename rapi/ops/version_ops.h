@@ -22,8 +22,8 @@
  * Same UTF-8-at-the-boundary convention as file_ops.h: csd_version comes
  * back as owned UTF-8, not a wide string.
  */
-#ifndef SYNCE_REVISITED_VERSION_OPS_H
-#define SYNCE_REVISITED_VERSION_OPS_H
+#ifndef SYNCD_VERSION_OPS_H
+#define SYNCD_VERSION_OPS_H
 
 #include "../session/rapi_session.h"
 
@@ -59,4 +59,4 @@ void rapi_version_info_free(rapi_version_info_t *info);
  * be NULL). */
 bool rapi_op_get_version_ex(rapi_session_t *session, rapi_version_info_t *out_info, uint32_t *out_last_error);
 
-#endif /* SYNCE_REVISITED_VERSION_OPS_H */
+#endif /* SYNCD_VERSION_OPS_H */
