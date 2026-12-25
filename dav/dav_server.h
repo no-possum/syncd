@@ -1,6 +1,7 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * dav_server.h -- the embedded CalDAV / CardDAV front end
- * (docs/SYNCD_API_AND_STORE_DESIGN.md section 8.3, docs/SYNCD_DAV.md).
+ * (docs/design/SYNCD_API_AND_STORE_DESIGN.md section 8.3, docs/SYNCD_DAV.md).
  *
  * A front end over the canonical store. It holds no state of its own: every
  * answer is computed from the store, and every change is one syncd_store_put

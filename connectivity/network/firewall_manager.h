@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * firewall_manager.h — Syncd's scoped ownership of packet-filter state.
  *

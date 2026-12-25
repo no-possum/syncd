@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /* JSON reader/writer and base64: correctness and hostile input. */
 #include "../sjson.h"
 

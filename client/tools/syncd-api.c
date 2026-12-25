@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * syncd-api -- a small command-line client for Syncd's public API. It is both
  * a working example of libsyncd-client and the tool the hardware checklist
@@ -13,10 +14,13 @@
  *   syncd-api delete UID
  *   syncd-api watch [TOPIC...]            print events as they happen (default: all)
  *   syncd-api call METHOD [JSON-PARAMS]   any method, raw JSON result
+ *   syncd-api run METHOD [JSON-PARAMS] [FILE]   a method that works on the device: waits for its operation,
+ *                                         prints the result, and stores its output (a file's content) in FILE
  *
  * Options (before the command): --socket PATH
  */
 #include "../syncd_client.h"
+#include "../../support/version_flag.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -42,7 +46,8 @@ static int usage(void)
 	fprintf(stderr,
 		"usage: syncd-api [--socket PATH] COMMAND ...\n"
 		"  status | devices | collections [DEVICE] | items DEVICE KIND [SINCE] | get UID\n"
-		"  put DEVICE KIND MEDIA-TYPE FILE [UID] | delete UID | watch [TOPIC...] | call METHOD [JSON]\n");
+		"  put DEVICE KIND MEDIA-TYPE FILE [UID] | delete UID | watch [TOPIC...] | call METHOD [JSON]\n"
+		"  run METHOD [JSON] [FILE]\n");
 	return 2;
 }
 
@@ -51,6 +56,34 @@ static int failed(syncd_client_t *c, const char *what)
 	const syncd_error_t *e = syncd_client_last_error(c);
 	fprintf(stderr, "syncd-api: %s: %s (%s)\n", what, e->message, e->code);
 	return 1;
+}
+
+static int run_operation(syncd_client_t *c, const char *method, const char *params, const char *file)
+{
+	syncd_operation_t op;
+	if (syncd_client_run(c, method, params, 0, &op) != 0)
+		return failed(c, method);
+	printf("%s\n", op.result_json ? op.result_json : "null");
+	int rc = 0;
+	if (file) {
+		uint8_t *data = NULL;
+		size_t length = 0;
+		if (syncd_client_operation_output(c, op.id, &data, &length) != 0) {
+			rc = failed(c, "fetching the output");
+		} else {
+			FILE *f = fopen(file, "wb");
+			bool ok = f && fwrite(data, 1, length, f) == length;
+			if (f && fclose(f) != 0)
+				ok = false;
+			if (!ok) {
+				perror(file);
+				rc = 1;
+			}
+			free(data);
+		}
+	}
+	syncd_operation_release(&op);
+	return rc;
 }
 
 static char *read_file(const char *path)
@@ -82,6 +115,8 @@ static char *read_file(const char *path)
 
 int main(int argc, char **argv)
 {
+	if (version_flag(argc, argv, "syncd-api"))
+		return 0;
 	const char *socket_path = NULL;
 	int a = 1;
 	if (a + 1 < argc && strcmp(argv[a], "--socket") == 0) {
@@ -216,6 +251,8 @@ int main(int argc, char **argv)
 			printf("%s\n", json);
 			free(json);
 		}
+	} else if (strcmp(cmd, "run") == 0 && left >= 1) {
+		rc = run_operation(c, args[0], left > 1 ? args[1] : NULL, left > 2 ? args[2] : NULL);
 	} else {
 		rc = usage();
 	}

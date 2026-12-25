@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * device_registry.h — the "device profile store" from architecture doc §2.7:
  * remembers devices across connections, one small flat file per device.

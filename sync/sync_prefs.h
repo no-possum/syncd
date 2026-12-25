@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * sync_prefs.h — which replication streams may run for which device, and the
  * host's record of the partnerships it created.

@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * network_manager.h — network services layered on an ESTABLISHED device link.
  *

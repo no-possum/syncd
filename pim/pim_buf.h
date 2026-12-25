@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * pim_buf.h — text building for the PIM decoders: a growable byte buffer,
  * UTF-16LE and code-page input to UTF-8, RFC 5545 / RFC 2426 value escaping

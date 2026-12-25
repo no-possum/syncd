@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /* The HTTP listener over real loopback sockets: framing, keep-alive, limits and abuse. */
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE /* strcasestr */

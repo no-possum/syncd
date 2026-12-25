@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * syncd-store -- check and back up the canonical store (see store/syncd_store.h).
  *
@@ -20,6 +21,7 @@
  * it (the default, /var/lib/syncd, is root's).
  */
 #include "syncd_store.h"
+#include "../../support/version_flag.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -80,6 +82,8 @@ static int do_backup(syncd_store_t *store, const char *dest)
 
 int main(int argc, char **argv)
 {
+	if (version_flag(argc, argv, "syncd-store"))
+		return 0;
 	const char *store_path = "/var/lib/syncd", *dest = NULL;
 	bool remove_orphans = false;
 	if (argc < 2)

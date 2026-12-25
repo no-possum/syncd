@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * pim_encode.c — vCard / iCalendar text -> Pocket Outlook record (the inverse
  * of the decoders). Pure function over bytes: no RRA, no RAPI, no clock.
@@ -22,7 +23,7 @@
  *
  * VERIFICATION STATUS
  *   The record layout this writes was confirmed by the 2026-12-19 hardware
- *   read (docs/RRA_PIM_READ.md section 9). That the DEVICE ACCEPTS a record
+ *   read (docs/design/RRA_PIM_READ.md section 9). That the DEVICE ACCEPTS a record
  *   written this way is NOT verified: nothing here has been sent to a device.
  *   Marked [LIBRRA] = what librra-0.14 writes; [UNVERIFIED] = a guess.
  *   - clearing a field writes the property with flag 0x0400 and no value

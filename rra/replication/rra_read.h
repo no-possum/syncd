@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * rra_read.h — the read-only replication transaction (brief phases C to F):
  *

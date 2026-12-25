@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * pim_time.h — calendar arithmetic for the PIM decoders, independent of the
  * host's time zone, locale and time_t range.

@@ -1,8 +1,10 @@
+/* SPDX-License-Identifier: MIT */
 /* sync_service.c -- see sync_service.h. */
 #ifndef _DEFAULT_SOURCE
 #define _DEFAULT_SOURCE
 #endif
 #include "sync_service.h"
+#include "operations.h"
 
 #include "../api/api_runtime.h"
 #include "../api/sjson.h"
@@ -34,6 +36,8 @@ typedef struct {
 	bool used;
 	char device[128];
 	char session_id[128];
+	char operation_id[OPERATION_ID_SIZE]; /* this run in the job manager; "" without one */
+	bool cancelled_by_client;
 	/* the current or last run */
 	bool running;
 	bool thread_valid;      /* `thread` must be joined before the slot starts another run */
@@ -264,6 +268,8 @@ static void write_job(sjson_out_t *o, const job_t *j)
 			sjson_kv_string(o, "datastore", j->phase_datastore);
 	}
 	sjson_kv_string(o, "reason", j->reason);
+	if (j->operation_id[0])
+		sjson_kv_string(o, "operation_id", j->operation_id);
 	sjson_kv_bool(o, "full", j->full);
 	kv_time(o, "started", j->started);
 	kv_time(o, "finished", j->running ? 0 : j->finished);
@@ -365,6 +371,7 @@ static void on_progress(void *ctx, const char *phase, const char *datastore)
 		sjson_kv_string(&o, "datastore", datastore);
 	sjson_object_end(&o);
 	emit("sync.progress", j->device, &o);
+	operations_report(j->operation_id, phase, 0, 0);
 	sjson_out_free(&o);
 }
 
@@ -474,6 +481,45 @@ static void run_once(job_t *j, sync_engine_report_t *rep)
 	rapi_session_close(rapi);
 }
 
+static bool job_give_up(void *arg)
+{
+	return ((job_t *)arg)->cancel || g_stopping;
+}
+
+/* operation.cancel for a run: the engine stops at its next safe point, and
+ * everything it had already stored stays stored. */
+static void cancel_job(void *ctx, const char *operation_id)
+{
+	(void)ctx;
+	pthread_mutex_lock(&g_lock);
+	for (int i = 0; i < MAX_JOBS; i++)
+		if (g_jobs[i].used && g_jobs[i].running && strcmp(g_jobs[i].operation_id, operation_id) == 0) {
+			g_jobs[i].cancelled_by_client = true;
+			g_jobs[i].cancel = 1;
+		}
+	pthread_mutex_unlock(&g_lock);
+}
+
+static void finish_operation(const char *id, const sync_engine_report_t *rep, bool by_client)
+{
+	if (!id[0])
+		return;
+	syncd_api_error_t err;
+	memset(&err, 0, sizeof(err));
+	operation_state_t state = OPERATION_SUCCEEDED;
+	if (!rep || (strcmp(rep->result, "ok") != 0 && (by_client || strcmp(rep->result, "partial") != 0))) {
+		state = by_client ? OPERATION_CANCELLED : OPERATION_FAILED;
+		snprintf(err.name, sizeof(err.name), "%s", by_client ? "cancelled" : "sync_failed");
+		snprintf(err.message, sizeof(err.message), "%.290s", rep && rep->error[0] ? rep->error : "the run did not complete");
+	}
+	sjson_out_t o;
+	sjson_out_init(&o);
+	if (rep)
+		write_report(&o, rep);
+	operations_finish(id, state, rep ? sjson_out_text(&o) : NULL, &err);
+	sjson_out_free(&o);
+}
+
 static void *job_main(void *arg)
 {
 	job_t *j = arg;
@@ -483,7 +529,8 @@ static void *job_main(void *arg)
 		usleep(100 * 1000);
 
 	sync_engine_report_t *rep = calloc(1, sizeof(*rep));
-	if (!rep || j->cancel || g_stopping) {
+	/* one operation per device at a time: wait for API operations started earlier */
+	if (!rep || j->cancel || g_stopping || !operations_enter(j->operation_id, job_give_up, j)) {
 		if (rep)
 			fail_report(rep, "cancelled before it started%s", "");
 	} else {
@@ -522,8 +569,19 @@ static void *job_main(void *arg)
 		if (strcmp(rep->result, "ok") == 0)
 			sr_info("sync[%s]: finished ok: %zu object(s) read, %zu acknowledged, %zu sent to the device", j->device,
 				fetched, acked, pushed);
-		else
+		else {
 			sr_warning("sync[%s]: finished %s: %s", j->device, rep->result, rep->error);
+			/* Operation results expire, so the reason has to be in the journal as well. */
+			for (int i = 0; i < SYNC_STREAM_COUNT; i++) {
+				const sync_engine_stream_report_t *s = &rep->streams[i];
+				if (s->store_errors || s->device_errors || s->push_failed || s->note[0])
+					sr_warning("sync[%s]: %s: store errors %zu, device errors %zu, not sent %zu: %s", j->device,
+						sync_stream_name(s->stream), (size_t)s->store_errors, (size_t)s->device_errors,
+						(size_t)s->push_failed, s->note[0] ? s->note : "no note");
+			}
+			if (rep->device_objections)
+				sr_warning("sync[%s]: the device objected to %u message(s)", j->device, rep->device_objections);
+		}
 	}
 
 	pthread_mutex_lock(&g_lock);
@@ -545,6 +603,7 @@ static void *job_main(void *arg)
 		write_report(&o, rep);
 		sjson_object_end(&o);
 	}
+	finish_operation(j->operation_id, rep, j->cancelled_by_client);
 	pthread_cond_broadcast(&g_done);
 	pthread_mutex_unlock(&g_lock);
 	if (rep)
@@ -648,6 +707,7 @@ static sync_request_result_t request(const char *device, bool full, const char *
 	}
 	snprintf(j->session_id, sizeof(j->session_id), "%s", session.id);
 	j->cancel = 0;
+	j->cancelled_by_client = false;
 	j->full = full;
 	j->delay_seconds = delay_seconds;
 	snprintf(j->reason, sizeof(j->reason), "%s", reason ? reason : "api");
@@ -656,8 +716,10 @@ static sync_request_result_t request(const char *device, bool full, const char *
 	j->finished = 0;
 	j->runs++;
 	j->running = true;
+	operations_begin_external("sync.run", j->device, j->session_id, cancel_job, NULL, j->operation_id);
 	if (pthread_create(&j->thread, NULL, job_main, j) != 0) {
 		j->running = false;
+		finish_operation(j->operation_id, NULL, false);
 		pthread_mutex_unlock(&g_lock);
 		return SYNC_REQUEST_UNAVAILABLE;
 	}
@@ -765,6 +827,11 @@ static bool m_sync_run(void *ctx, const sjson_value_t *params, api_role_t role, 
 	if (j) {
 		sjson_key(out, "status");
 		write_job(out, j);
+		if (j->operation_id[0]) {
+			sjson_key(out, "operation");
+			if (!operations_write(out, j->operation_id, false))
+				sjson_null(out);
+		}
 	}
 	sjson_object_end(out);
 	pthread_mutex_unlock(&g_lock);

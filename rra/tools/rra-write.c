@@ -1,7 +1,8 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * rra-write — the device-MUTATING RRA operations, each behind an explicit
- * switch (RRA write milestone; see docs/RRA_WRITE_DESIGN.md and
- * docs/RRA_WRITE_HARDWARE_CHECKLIST.md). Nothing is sent to the device
+ * switch (RRA write milestone; see docs/design/RRA_WRITE_DESIGN.md and
+ * docs/hardware-tests/RRA_WRITE_HARDWARE_CHECKLIST.md). Nothing is sent to the device
  * without the matching --allow-* option; the RRA library itself refuses.
  *
  * Usage:  rra-write <device_ip> <command> [options]
@@ -28,7 +29,7 @@
  *             create, read back, acknowledge, update (an edit built on what
  *             the device returned), read back, delete. Prints what was sent
  *             and what the device returned, property by property. Touches
- *             only the record it created. See docs/PIM_WRITE.md.
+ *             only the record it created. See docs/architecture/PIM.md.
  *             Needs --allow-write --allow-delete and --stream Contact,
  *             Appointment or Task.
  *
@@ -82,6 +83,7 @@
 #include "../../sync/rra_push.h"
 #include "../replication/rra_write_runs.h"
 #include "../wire/rra_io.h"
+#include "../../support/version_flag.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -523,6 +525,8 @@ static del_result_t delete_one(struct runner *runner, const char *stream, uint32
 int main(int argc, char **argv)
 
 {
+	if (version_flag(argc, argv, "rra-write"))
+		return 0;
 	tool_creds_t creds;
 	tool_creds_init(&creds);
 
@@ -755,7 +759,7 @@ int main(int argc, char **argv)
 			for (size_t i = 0; i < ann.count; i++)
 				journal_remove(device_ip, ann.ids[i]);
 		printf("\nPIM write self-test, scratch %s record \"%s\"\n", pim_kind_name(pim_kind), rep.rra.scratch_name);
-		printf("Encoders: Contact, Appointment and Task each passed this test on a Jornada 720 (CE 3.0); see docs/PIM_WRITE.md.\n");
+		printf("Encoders: Contact, Appointment and Task each passed this test on a Jornada 720 (CE 3.0); see docs/architecture/PIM.md.\n");
 		if (rep.rra.error[0])
 			printf("  %s\n", rep.rra.error);
 		for (size_t i = 0; i < rep.rra.check_count; i++)

@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * system_ops.h — the "system / misc" RAPI family (the original's misc.c):
  * device information, process launch, power/memory/time management, registry
@@ -8,7 +9,7 @@
  * rapiconfig.c / synce-list-programs.c for how the tools drive them. As of
  * this file only CeGetVersionEx (version_ops.h) has been confirmed on
  * hardware: EVERY wire shape below is [SRC] / [HW-needed] until
- * docs/HARDWARE_FINDINGS.md says otherwise. Each op's comment says what its
+ * docs/hardware-tests/PROTOCOL_FINDINGS.md says otherwise. Each op's comment says what its
  * wire shape is and which part is a guess.
  *
  * Access classes (handler table / rapi-sys gating):

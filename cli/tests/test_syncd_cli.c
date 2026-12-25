@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * test_syncd_cli.c — runs the real `syncd` binary (argv[1]) through its
  * housekeeping commands against:
@@ -41,6 +42,7 @@
 #include <unistd.h>
 
 #define TEST_PORT 19930
+#define LOCKED_PORT 19931 /* the password check of `syncd rapi` */
 #define DEVICE "J720"
 #define PARTNERS "Software\\Microsoft\\Windows CE Services\\Partners"
 
@@ -68,7 +70,9 @@ static struct {
 	int handle_count;
 	int unexpected_opcodes;
 	int set_count;
-} g_reg = { .lock = PTHREAD_MUTEX_INITIALIZER };
+	uint32_t missing_value_status; /* what asking for a key or value that is not there answers */
+	const char *refuse_key;        /* a key that exists but cannot be opened: same answer */
+} g_reg = { .lock = PTHREAD_MUTEX_INITIALIZER, .missing_value_status = RAPI_WIN32_ERROR_FILE_NOT_FOUND };
 
 static int g_listen_fd = -1;
 static volatile int g_stop;
@@ -280,8 +284,8 @@ static bool handle_request(uint32_t opcode, rapi_buffer_t *req, rapi_buffer_t *r
 		}
 		join_path(parent, sub, path, sizeof(path));
 		if (opcode == RAPI_OP_REG_OPEN_KEY) {
-			if (path[0] && key_index(path) < 0) {
-				put_status(reply, RAPI_WIN32_ERROR_FILE_NOT_FOUND);
+			if (path[0] && (key_index(path) < 0 || (g_reg.refuse_key && strcmp(path, g_reg.refuse_key) == 0))) {
+				put_status(reply, g_reg.missing_value_status);
 				return true;
 			}
 			put_status(reply, 0);
@@ -324,7 +328,7 @@ static bool handle_request(uint32_t opcode, rapi_buffer_t *req, rapi_buffer_t *r
 		read_opt_string(req, name, sizeof(name));
 		fake_value_t *v = handle_path(handle, path, sizeof(path)) ? find_value(path, name) : NULL;
 		if (!v) {
-			put_status(reply, RAPI_WIN32_ERROR_FILE_NOT_FOUND);
+			put_status(reply, g_reg.missing_value_status);
 			return true;
 		}
 		put_status(reply, 0);
@@ -529,6 +533,81 @@ static void test_status_and_devices(void)
 	expect(run("password status"), 0, "cached password: no", "password status");
 	expect(run("password provide"), 1, "no session is waiting", "provide with nobody waiting");
 	printf("ok: status, devices\n");
+}
+
+/*
+ * What the Jornada 720 did on 2026-12-18: one ActiveSync partnership in P1,
+ * a P2 key with nothing in it, and status 87 (ERROR_INVALID_PARAMETER) rather
+ * than 2 for a value that is not there. That used to fail the whole read.
+ */
+static void test_missing_value_reported_as_87(void)
+{
+	static const uint8_t id[4] = { 0x4c, 0x05, 0x04, 0x7a }, one[4] = { 1, 0, 0, 0 };
+	static const uint8_t name[] = { 'D', 0, 'E', 0, 'S', 0, 'K', 0, 0, 0 };
+
+	pthread_mutex_lock(&g_reg.lock);
+	int keys_before = g_reg.key_count, values_before = g_reg.value_count;
+	add_key(PARTNERS "\\P1");
+	add_key(PARTNERS "\\P2");
+	store_value(PARTNERS, "PCur", RAPI_REG_DWORD, one, 4);
+	store_value(PARTNERS "\\P1", "PId", RAPI_REG_DWORD, id, 4);
+	store_value(PARTNERS "\\P1", "PName", RAPI_REG_SZ, name, sizeof(name));
+	g_reg.missing_value_status = 87;
+	pthread_mutex_unlock(&g_reg.lock);
+
+	expect(run("partnership show --raw"), 0, "0x7a04054c  \"DESK\"", "P1 is read when P2 answers 87");
+	expect(run("partnership show --raw"), 0, "slot 2    empty", "empty P2 that answers 87 is an empty slot");
+	expect(run("partnership show"), 0, "answered status 87 for 2 value(s)", "the 87 answers are reported, not hidden");
+	expect(run("partnership list"), 0, "current:  slot 1", "list with 87 answers");
+	expect_absent("status 87", "list stays terse");
+	expect(run("sync status"), 0, "partnership: none with this host (syncd partnership create)", "sync status verdict");
+	expect_absent("cannot read", "sync status reads the table with 87 answers");
+	assert(g_reg.set_count == 0); /* reading never wrote */
+
+	/* Back to a device that has never had a partnership, for the next test. */
+	pthread_mutex_lock(&g_reg.lock);
+	g_reg.key_count = keys_before; /* both tables only ever append */
+	g_reg.value_count = values_before;
+	g_reg.missing_value_status = RAPI_WIN32_ERROR_FILE_NOT_FOUND;
+	pthread_mutex_unlock(&g_reg.lock);
+}
+
+/*
+ * The Jornada 720 also answers 87 for opening a key that is not there. With no
+ * partnership keys at all (a device after a hard reset) both slots are empty;
+ * a key that is listed but answers 87 must stay an error.
+ */
+static void test_missing_key_reported_as_87(void)
+{
+	static const uint8_t id[4] = { 0x4c, 0x05, 0x04, 0x7a };
+
+	pthread_mutex_lock(&g_reg.lock);
+	int keys_before = g_reg.key_count, values_before = g_reg.value_count;
+	assert(key_index(PARTNERS) < 0);
+	g_reg.missing_value_status = 87;
+	pthread_mutex_unlock(&g_reg.lock);
+
+	expect(run("partnership show"), 0, "slot 1    empty", "no keys: slot 1 is empty");
+	expect(run("partnership show"), 0, "slot 2    empty", "no keys: slot 2 is empty");
+	assert(g_reg.set_count == 0);
+
+	pthread_mutex_lock(&g_reg.lock);
+	add_key(PARTNERS "\\P1");
+	store_value(PARTNERS "\\P1", "PId", RAPI_REG_DWORD, id, 4);
+	g_reg.refuse_key = PARTNERS "\\P1";
+	pthread_mutex_unlock(&g_reg.lock);
+	int rc = run("partnership show");
+	assert(rc != 0);
+	rc = run("partnership create --yes");
+	assert(rc != 0);
+	assert(g_reg.set_count == 0); /* an occupied slot was not taken for empty */
+
+	pthread_mutex_lock(&g_reg.lock);
+	g_reg.refuse_key = NULL;
+	g_reg.key_count = keys_before;
+	g_reg.value_count = values_before;
+	pthread_mutex_unlock(&g_reg.lock);
+	printf("ok: missing keys answered with 87\n");
 }
 
 static void test_partnership_lifecycle(void)
@@ -760,6 +839,79 @@ static void test_direct_ip(void)
 	printf("ok: direct --ip mode\n");
 }
 
+/* Runs `syncd rapi <ours> <words>` (options for syncd come before the command word). */
+static int run_rapi(const char *ours, int port, const char *words)
+{
+	char cmd[1200];
+	snprintf(cmd, sizeof(cmd), "'%s' rapi --control-socket '%s' --profile-dir '%s' --rapi-port %d %s %s 2>&1",
+		g_syncd, g_socket, g_profiles, port, ours, words);
+	FILE *p = popen(cmd, "r");
+	assert(p);
+	size_t len = fread(g_out, 1, sizeof(g_out) - 1, p);
+	g_out[len] = '\0';
+	int status = pclose(p);
+	assert(WIFEXITED(status));
+	return WEXITSTATUS(status);
+}
+
+/* One connection of a locked device: keeps the password bytes it was sent, refuses them. */
+static uint8_t g_pw_wire[64];
+static size_t g_pw_len;
+static void *locked_main(void *arg)
+{
+	int fd = accept(*(int *)arg, NULL, NULL);
+	assert(fd >= 0);
+	uint8_t len[2];
+	assert(recv(fd, len, 2, MSG_WAITALL) == 2);
+	g_pw_len = (size_t)(len[0] | len[1] << 8);
+	assert(g_pw_len <= sizeof(g_pw_wire));
+	assert(recv(fd, g_pw_wire, g_pw_len, MSG_WAITALL) == (ssize_t)g_pw_len);
+	uint8_t refused = 0;
+	assert(send(fd, &refused, 1, 0) == 1);
+	close(fd);
+	return NULL;
+}
+
+/* `syncd rapi`: device selection, the password handoff, and the words reaching the tool. */
+static void test_rapi(void)
+{
+	publish("/dev/ttyUSB0", DEVICE, SESSION_STATE_READY);
+	expect(run_rapi("", TEST_PORT, "registry get HKLM 'Software\\Microsoft\\Windows CE Services' FileSyncPath"), 0,
+		"Synchronized Files", "rapi registry get finds the only device itself");
+	expect(run_rapi("--device " DEVICE, TEST_PORT,
+		"reg get HKLM 'Windows CE Services\\Synchronization\\Objects\\File' Store"), 0, "filesync.dll",
+		"rapi reg get, device named");
+	expect(run_rapi("--device other", TEST_PORT, "registry ls HKLM"), 1, "is not connected", "unknown device");
+	expect(run_rapi("", TEST_PORT, "nonsense"), 2, "unknown command: syncd rapi nonsense", "unknown family");
+	expect(run_rapi("--yes", TEST_PORT, "version"), 2, "unexpected option '--yes'", "foreign option");
+	expect(run_rapi("", TEST_PORT, "help"), 0, "syncd rapi [options]", "rapi help");
+	expect(run_rapi("", TEST_PORT, "registry"), 2, "leave <device_ip> out", "missing words");
+	expect(run_rapi("", TEST_PORT, "files rm '\\x'"), 2, "--allow-write", "the tools' own safety gates still hold");
+
+	/* The cached password goes to the device, never to the output. */
+	device_profile_t p;
+	memset(&p, 0, sizeof(p));
+	snprintf(p.name, sizeof(p.name), DEVICE);
+	snprintf(p.cached_password, sizeof(p.cached_password), "hunter2");
+	(void)device_registry_upsert(g_profiles, &p);
+	assert(session_directory_publish_profile("/dev/ttyUSB0", &p, "127.0.0.2", "127.0.0.1", 0x5a, SESSION_STATE_READY));
+	int lfd = socket(AF_INET, SOCK_STREAM, 0), one = 1;
+	setsockopt(lfd, SOL_SOCKET, SO_REUSEADDR, &one, sizeof(one));
+	struct sockaddr_in a = { .sin_family = AF_INET, .sin_port = htons(LOCKED_PORT),
+		.sin_addr.s_addr = htonl(INADDR_LOOPBACK) };
+	assert(bind(lfd, (struct sockaddr *)&a, sizeof(a)) == 0 && listen(lfd, 1) == 0);
+	pthread_t locked;
+	assert(pthread_create(&locked, NULL, locked_main, &lfd) == 0);
+	expect(run_rapi("", LOCKED_PORT, "version"), 1, "password rejected", "refused password");
+	expect_absent("hunter2", "the password is never shown");
+	pthread_join(locked, NULL);
+	assert(g_pw_len == 2 * sizeof("hunter2"));
+	for (size_t i = 0; i < sizeof("hunter2"); i++) /* UTF-16LE, XORed with the session's key */
+		assert((g_pw_wire[2 * i] ^ 0x5a) == "hunter2"[i] && (g_pw_wire[2 * i + 1] ^ 0x5a) == 0);
+	close(lfd);
+	printf("ok: syncd rapi\n");
+}
+
 int main(int argc, char **argv)
 {
 	if (argc < 2) {
@@ -803,10 +955,15 @@ int main(int argc, char **argv)
 
 	assert(control_server_start_query_thread(g_socket, g_profiles));
 	test_status_and_devices();
+	test_missing_value_reported_as_87();
+	test_missing_key_reported_as_87();
+	g_reg.missing_value_status = 87; /* the whole life of a partnership, as on the Jornada */
 	test_partnership_lifecycle();
+	g_reg.missing_value_status = RAPI_WIN32_ERROR_FILE_NOT_FOUND;
 	test_streams();
 	test_password_and_forget();
 	test_direct_ip();
+	test_rapi();
 	control_server_stop_query_thread();
 
 	g_stop = 1;

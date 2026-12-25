@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * Where the device profiles (and the cached device passwords in them) live.
  *

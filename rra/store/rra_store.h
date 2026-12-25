@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * rra_store.h — the raw object capture store (brief section 8): keeps exactly
  * what the device sent, plus enough metadata to find and re-verify it. No

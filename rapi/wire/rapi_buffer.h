@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * rapi_buffer.h — RAPI1 wire framing and marshaling.
  *

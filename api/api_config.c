@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /* api_config.c -- see api_config.h. */
 #include "api_config.h"
 
@@ -124,6 +125,8 @@ int syncd_api_config_load_file(syncd_api_config_t *cfg, const char *path, char *
 				ok = set_text(work.socket_group, sizeof(work.socket_group), value);
 			else if (!strcmp(key, "admin_group"))
 				ok = set_text(work.admin_group, sizeof(work.admin_group), value);
+			else if (!strcmp(key, "device_writes"))
+				ok = parse_bool(value, &work.device_writes);
 			else if (!strcmp(key, "read_group"))
 				ok = set_text(work.read_group, sizeof(work.read_group), value);
 			else if (!strcmp(key, "socket_mode")) {

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 # Fails if the PIM decoders or the canonical store stand-in start depending on
 # RRA or RAPI. pim/ is "payload bytes in, text out"; canon/ is storage only.
 # The one place they meet RRA is sync/pim_ingest.c (and the tools).

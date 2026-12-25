@@ -1,6 +1,7 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * cedb_ops.c — see cedb_ops.h for the contract, the untrusted-input stance,
- * and docs/CEDB_WIRE_NOTES.md for the wire ledger. Reference: the original
+ * and docs/architecture/RAPI.md for the wire ledger. Reference: the original
  * database.c and misc.c's _CeOidGetInfo, with every hazard the roadmap
  * lists for them (unsigned underflow, unchecked offsets, switch without a
  * default, wrong-pointer free) deliberately not reproduced.
@@ -210,7 +211,7 @@ cedb_status_t cedb_parse_property_buffer(const uint8_t *buf, size_t size, uint16
 			p->i = (int16_t)le16_at(v);
 			break;
 		case CEDB_V_UI2:
-		case CEDB_V_BOOL: /* 16-bit on this wire per the original reader (see CEDB_WIRE_NOTES.md) */
+		case CEDB_V_BOOL: /* 16-bit on this wire per the original reader (see docs/architecture/RAPI.md) */
 			p->u = le16_at(v);
 			break;
 		case CEDB_V_I4:
@@ -719,7 +720,7 @@ cedb_status_t rapi_op_read_record_props(rapi_session_t *session, rapi_handle_t d
 	if (oid == 0) {
 		/* End of data (or a failure). We don't insist on the size fields
 		 * being present here — whether the device sends them on this path
-		 * is unconfirmed (docs/CEDB_WIRE_NOTES.md) — and each reply is its
+		 * is unconfirmed (docs/architecture/RAPI.md) — and each reply is its
 		 * own frame, so leftover bytes can't desync anything. */
 		return last_error == CEDB_ERROR_NO_MORE_ITEMS ? CEDB_END : CEDB_ERR_DEVICE;
 	}

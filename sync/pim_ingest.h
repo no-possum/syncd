@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * pim_ingest.h — the orchestration step between the raw RRA capture store and
  * the canonical store for PIM objects:

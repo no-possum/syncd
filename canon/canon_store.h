@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * canon_store.h — PROVISIONAL stand-in for Syncd's canonical store.
  *

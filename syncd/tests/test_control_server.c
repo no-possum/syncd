@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * test_control_server.c — the control socket's query verbs and the daemon-mode
  * password hand-off, with a fake DCCM device on a socketpair. No ports.

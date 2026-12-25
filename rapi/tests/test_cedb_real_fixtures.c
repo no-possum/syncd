@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * test_cedb_real_fixtures.c — the CEDB property-buffer decoder run against
  * bytes CAPTURED FROM A REAL JORNADA (rapi-cedb dump --format hex,

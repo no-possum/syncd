@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * rra_idset.h — the host-side list of object ids last known for one
  * (partnership, datastore), and the three librra operations built on it.

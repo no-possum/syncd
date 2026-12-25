@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * sync_service.h -- the sync engine inside the daemon.
  *

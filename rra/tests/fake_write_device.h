@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * fake_write_device.h — a STATEFUL stand-in for the device end of RRA
  * sessions, for the write-path tests. Unlike fake_device.h (one scripted read
@@ -49,6 +50,7 @@ typedef struct {
 	bool odd_flags;                 /* answer with flags librra would only warn about */
 	bool rewrites_attributes;       /* stores the File attributes word as 0x21 instead of what was written */
 	const char *store_type_name;    /* runtime name of the datastore that holds the objects; NULL = "File" */
+	bool no_partner;                /* both partnership slots are empty */
 	bool appends_property;          /* PIM stores: keeps the record but adds one property of its own (id 0x7777) */
 	/* knobs: faults */
 	bool error_on_put, error_on_ack, error_on_delete;
@@ -136,7 +138,7 @@ static inline void fwd_send_error(fwd_t *d, uint32_t type, uint32_t id, uint32_t
 
 static inline void fwd_send_inventory(fwd_t *d)
 {
-	fd_send_partners(d->cmd_fd, 1, 0x7a04054c, 0);
+	fd_send_partners(d->cmd_fd, 1, d->no_partner ? 0 : 0x7a04054c, 0);
 	if (d->count == 0 && d->no_id_list_when_empty)
 		return;
 	/* one id list, unchanged ids first, then the changed ones (as observed on

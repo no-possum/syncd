@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 #ifndef _DEFAULT_SOURCE
 #define _DEFAULT_SOURCE
 #endif
@@ -183,6 +184,18 @@ static double now_s(void)
 	return ts.tv_sec + ts.tv_nsec / 1e9;
 }
 
+/* The forwarder counts a reply just after sending it, so a client can see the
+ * reply first. Wait (up to 1 s) for the count before asserting on the stats. */
+static void stats_after_replies(dns_forwarder_t *f, dns_forwarder_stats_t *st, unsigned answered)
+{
+	for (int i = 0; i < 200; i++) {
+		dns_forwarder_get_stats(f, st);
+		if (st->answered + st->servfail >= answered)
+			return;
+		usleep(5000);
+	}
+}
+
 static void test_udp_relay_and_peer_filter(fake_upstream_t *a)
 {
 	dns_forwarder_config_t c = base_config();
@@ -202,7 +215,7 @@ static void test_udp_relay_and_peer_filter(fake_upstream_t *a)
 	assert(n == -1 && a->udp_seen == before);
 
 	dns_forwarder_stats_t st;
-	dns_forwarder_get_stats(f, &st);
+	stats_after_replies(f, &st, 1);
 	assert(st.port == FWD_PORT && st.udp_queries == 1 && st.answered == 1 && st.dropped_foreign == 1);
 
 	/* Several queries in flight at once all come back with their own ids. */
@@ -229,7 +242,7 @@ static void test_failover_and_servfail(fake_upstream_t *a, fake_upstream_t *b)
 	ssize_t n = udp_ask("127.0.0.1", FWD_PORT, 0x0A0A, r, sizeof(r), 2000);
 	assert(n > 0 && r[n - 1] == 'A');
 	dns_forwarder_stats_t st;
-	dns_forwarder_get_stats(f, &st);
+	stats_after_replies(f, &st, 1);
 	assert(st.failovers == 1 && st.answered == 1 && st.servfail == 0);
 	dns_forwarder_stop(f);
 
@@ -250,7 +263,7 @@ static void test_failover_and_servfail(fake_upstream_t *a, fake_upstream_t *b)
 	assert(r[0] == 0x0B && r[1] == 0x0B && (r[2] & 0x80) && (r[3] & 0x0f) == 2);
 	assert(r[4] == 0 && r[5] == 1 && r[6] == 0 && r[7] == 0); /* 1 question, 0 answers */
 	assert(took >= 0.25 && took < 1.5);
-	dns_forwarder_get_stats(f, &st);
+	stats_after_replies(f, &st, 1);
 	assert(st.servfail == 1 && st.answered == 0);
 
 	/* A reply with the wrong transaction id is never passed on. */
@@ -321,7 +334,7 @@ static void test_tcp_relay(fake_upstream_t *a)
 	close(foreign);
 
 	dns_forwarder_stats_t st;
-	dns_forwarder_get_stats(f, &st);
+	stats_after_replies(f, &st, 2);
 	assert(st.tcp_queries == 2 && st.answered == 2 && st.dropped_foreign == 1);
 
 	/* Stopping with an idle client still connected returns promptly. */

@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * The sync engine against the stateful fake device (rra/tests/
  * fake_write_device.h) and a real canonical store in /tmp. No sockets beyond
@@ -690,6 +691,153 @@ static void test_codec(void)
 	free(p);
 }
 
+/* ---- the partnership was emptied; the store also holds versions older than the device's ---- */
+
+static void add_contact(fwd_t *d, uint32_t id, const char *name)
+{
+	rb_t r;
+	rb_init(&r);
+	rb_str(&r, 0x4013, name);
+	rb_finish(&r);
+	fwd_add(d, id, r.data, r.len, true);
+}
+
+/* Puts an old raw payload over whatever the store has, as importing an old capture once did. */
+static void store_old_raw(syncd_store_t *store, store_kind_t kind, const char *datastore, uint32_t id,
+	const uint8_t *data, size_t len, char uid[STORE_UID_SIZE])
+{
+	syncd_store_sync_t *s = NULL;
+	int64_t coll = 0;
+	assert(syncd_store_sync_begin(store, "nada", "nada", 0x7a04054c, STORE_CONFLICT_DEVICE_WINS, &s) == STORE_OK);
+	assert(syncd_store_sync_collection(s, kind, NULL, datastore, FWD_FILE_TYPE, &coll) == STORE_OK);
+	store_raw_t raw = { .type_id = FWD_FILE_TYPE, .object_id = id, .payload = data, .length = len };
+	store_item_info_t it;
+	store_put_result_t res;
+	assert(syncd_store_sync_put(s, coll, &raw, NULL, NULL, &it, &res) == STORE_OK && res != STORE_PUT_UNCHANGED);
+	assert(syncd_store_sync_commit(s, "ok", NULL) == STORE_OK);
+	snprintf(uid, STORE_UID_SIZE, "%s", it.uid);
+}
+
+static void store_old_contact(syncd_store_t *store, uint32_t id, const char *name, char uid[STORE_UID_SIZE])
+{
+	rb_t r;
+	rb_init(&r);
+	rb_str(&r, 0x4013, name);
+	rb_finish(&r);
+	store_old_raw(store, STORE_KIND_CONTACTS, "Contact", id, r.data, r.len, uid);
+}
+
+static size_t live_contacts(syncd_store_t *store)
+{
+	int64_t coll = 0;
+	store_item_info_t *items = NULL;
+	size_t n = 0;
+	assert(syncd_store_collection_find(store, "nada", STORE_KIND_CONTACTS, NULL, &coll) == STORE_OK);
+	assert(syncd_store_list(store, coll, NULL, 0, 0, 0, &items, &n) == STORE_OK);
+	free(items);
+	return n;
+}
+
+static void contacts_setup(fwd_t *dev, syncd_store_t **store, sync_engine_options_t *o, runner_t *run)
+{
+	memset(dev, 0, sizeof(*dev));
+	dev->next_id = 0x0f002000;
+	dev->store_type_name = "Contact";
+	dev->put_reports_unchanged = true;
+	add_contact(dev, 0x02001230, "Ada");
+	add_contact(dev, 0x060024d7, "Bob now");
+	*store = fresh_store();
+	*run = (runner_t){ .dev = dev, .gate = &GATE_ALL };
+	options(o, *store);
+	o->stream[SYNC_STREAM_FILES] = false;
+	o->stream[SYNC_STREAM_CONTACTS] = true;
+	o->write = GATE_ALL;
+	o->push_pim = true;
+	sync_engine_report_t rep;
+	assert(sync_engine_run(pair_run, run, o, &rep) == RRA_OK && rep.streams[SYNC_STREAM_CONTACTS].created == 2);
+}
+
+static void test_partnership_emptied(void)
+{
+	static fwd_t dev;
+	syncd_store_t *store;
+	sync_engine_options_t o;
+	runner_t run;
+	sync_engine_report_t rep;
+	const sync_engine_stream_report_t *c = &rep.streams[SYNC_STREAM_CONTACTS];
+
+	/* same data on both sides: every object is read once and recognised, nothing is written to the device */
+	contacts_setup(&dev, &store, &o, &run);
+	dev.no_partner = true;
+	assert(sync_engine_run(pair_run, &run, &o, &rep) == RRA_OK && !strcmp(rep.result, "ok") && !rep.have_partner);
+	assert(c->fetched == 2 && c->relinked == 2 && c->created == 0 && c->removed == 0 && live_contacts(store) == 2);
+	assert(sync_engine_run(pair_run, &run, &o, &rep) == RRA_OK && c->fetched == 0);
+	assert(dev.puts_new == 0 && dev.puts_update == 0 && dev.deletes == 0 && dev.count == 2);
+	fwd_free(&dev);
+	syncd_store_close(store);
+
+	/* the store holds an older version of one contact and one the device no longer has, both without text: the
+	 * device's version comes in as an item of its own; the old ones cannot be sent and stay behind */
+	char old[STORE_UID_SIZE], gone[STORE_UID_SIZE];
+	contacts_setup(&dev, &store, &o, &run);
+	store_old_contact(store, 0x060024d7, "Bob before", old);
+	store_old_contact(store, 0x0200122f, "Gone", gone);
+	dev.no_partner = true;
+	assert(sync_engine_run(pair_run, &run, &o, &rep) == RRA_OK && !strcmp(rep.result, "partial"));
+	assert(c->fetched == 2 && c->relinked == 1 && c->created == 1 && c->push_failed == 2 && live_contacts(store) == 4);
+	assert(dev.puts_new == 0 && dev.puts_update == 0 && dev.deletes == 0 && dev.count == 2);
+	/* deleting the leftovers on the host does not touch the device */
+	store_item_info_t it;
+	assert(syncd_store_get(store, old, &it) == STORE_OK && !it.have_object_id && !it.have_decoded);
+	assert(syncd_store_get(store, gone, &it) == STORE_OK && !it.have_object_id);
+	assert(syncd_store_delete(store, old, STORE_ORIGIN_API, "test", STORE_REV_ANY, NULL) == STORE_OK);
+	assert(syncd_store_delete(store, gone, STORE_ORIGIN_API, "test", STORE_REV_ANY, NULL) == STORE_OK);
+	assert(sync_engine_run(pair_run, &run, &o, &rep) == RRA_OK && !strcmp(rep.result, "ok"));
+	assert(dev.puts_new == 0 && dev.deletes == 0 && dev.count == 2 && live_contacts(store) == 2);
+	fwd_free(&dev);
+	syncd_store_close(store);
+
+	/* with the partnership still there, a normal run does not notice the old version; a full one repairs it in place */
+	contacts_setup(&dev, &store, &o, &run);
+	store_old_contact(store, 0x060024d7, "Bob before", old);
+	assert(sync_engine_run(pair_run, &run, &o, &rep) == RRA_OK && c->fetched == 0);
+	assert(syncd_store_get(store, old, &it) == STORE_OK && !it.have_decoded);
+	o.full = true;
+	assert(sync_engine_run(pair_run, &run, &o, &rep) == RRA_OK && c->updated == 1);
+	assert(syncd_store_get(store, old, &it) == STORE_OK && it.have_decoded && !strcmp(it.summary, "Bob now"));
+	assert(dev.puts_new == 0 && dev.puts_update == 0 && dev.deletes == 0);
+	fwd_free(&dev);
+	syncd_store_close(store);
+
+	/* files are recognised by their path, so an older version is replaced by the device's */
+	device_like_hardware(&dev);
+	store = fresh_store();
+	run = (runner_t){ .dev = &dev, .gate = &GATE_ALL };
+	options(&o, store);
+	o.write = GATE_ALL;
+	assert(sync_engine_run(pair_run, &run, &o, &rep) == RRA_OK);
+	assert(find_path(store, "BIO.TXT", &it));
+	uint8_t *p = NULL;
+	size_t n = 0;
+	assert(rra_file_object_encode(RRA_FILE_ATTR_FILE, "BIO.TXT", (const uint8_t *)"old", 3, &p, &n) == RRA_OK);
+	syncd_store_sync_t *s = NULL;
+	assert(syncd_store_sync_begin(store, "nada", "nada", 0x7a04054c, STORE_CONFLICT_DEVICE_WINS, &s) == STORE_OK);
+	store_raw_t raw = { .type_id = FWD_FILE_TYPE, .object_id = 0x0f001d76, .payload = p, .length = n };
+	store_decoded_t d = { .media_type = "application/octet-stream", .in_raw = true, .raw_offset = n - 3, .length = 3,
+		.path = "BIO.TXT", .summary = "BIO.TXT", .decoder_version = 1, .status = STORE_DECODE_OK };
+	assert(syncd_store_sync_put(s, files_collection(store), &raw, &d, NULL, NULL, NULL) == STORE_OK);
+	assert(syncd_store_sync_commit(s, "ok", NULL) == STORE_OK);
+	free(p);
+	expect_content(store, it.uid, "old");
+	dev.no_partner = true;
+	assert(sync_engine_run(pair_run, &run, &o, &rep) == RRA_OK && !strcmp(rep.result, "ok"));
+	assert(rep.streams[SYNC_STREAM_FILES].relinked == 3 && rep.streams[SYNC_STREAM_FILES].created == 0);
+	expect_content(store, it.uid, "hello from the device");
+	assert(dev.puts_new == 0 && dev.puts_update == 0 && dev.deletes == 0 && dev.count == 3);
+	fwd_free(&dev);
+	syncd_store_close(store);
+}
+
 int main(void)
 {
 	test_codec();
@@ -699,6 +847,7 @@ int main(void)
 	test_text_uid_helper();
 	test_text_uid_survives_device_edit();
 	test_push();
+	test_partnership_emptied();
 	test_conflicts();
 	test_no_ack_without_store();
 	test_safety();

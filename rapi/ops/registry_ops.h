@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * registry_ops.h — WP4a: the READ half of the registry family over RAPI
  * (Open 0x1e, Close 0x21, QueryValueEx 0x26, EnumValue 0x23, EnumKeyEx 0x1f,
@@ -6,7 +7,7 @@
  *
  * Reference (Tier 1): the original SynCE registry.c. Wire shapes were taken
  * from it and are marked NOT YET CONFIRMED on hardware until a run is logged
- * in docs/HARDWARE_FINDINGS.md. The first useful hardware command is
+ * in docs/hardware-tests/PROTOCOL_FINDINGS.md. The first useful hardware command is
  *
  *     rapi-reg <ip> get HKLM 'Explorer\Database' TasksDatabase
  *

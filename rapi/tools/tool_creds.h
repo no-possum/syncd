@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * tool_creds.h — shared credential handling for the standalone rapi-* tools
  * (WP2c). The tools used to take the device password on argv (`-P pw`, or a

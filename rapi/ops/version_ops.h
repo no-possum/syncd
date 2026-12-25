@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * version_ops.h — CeGetVersionEx (opcode 0x3b), the one misc-family verb
  * this rewrite already proved end-to-end against a real Jornada via the

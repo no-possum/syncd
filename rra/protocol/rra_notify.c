@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 #include "rra_notify.h"
 
 #include <stdlib.h>

@@ -1,5 +1,6 @@
+/* SPDX-License-Identifier: MIT */
 /*
- * api_core.h -- the API core (docs/SYNCD_API_AND_STORE_DESIGN.md sections 5-6).
+ * api_core.h -- the API core (docs/design/SYNCD_API_AND_STORE_DESIGN.md sections 5-6).
  *
  * One function table inside the daemon. Every front end goes through it: the
  * JSON-RPC socket (api_server.c) today, the embedded DAV server later. The
@@ -20,8 +21,12 @@
 #include <stdint.h>
 #include <sys/types.h>
 
-#define SYNCD_API_VERSION_MAJOR 0 /* 0.x until Syncd 1.0 ships: no compatibility promise yet */
-#define SYNCD_API_VERSION_MINOR 1
+/* The version of the API contract, separate from the product version.
+ * MINOR goes up when something is added (a method, a field, a topic); clients
+ * must ignore fields and topics they do not know. MAJOR goes up only when
+ * something is removed or changes meaning; syncd.hello refuses other majors. */
+#define SYNCD_API_VERSION_MAJOR 1
+#define SYNCD_API_VERSION_MINOR 0
 #define SYNCD_API_MAX_MESSAGE (1024 * 1024)
 #define SYNCD_API_MAX_TOPICS 16
 #define SYNCD_API_BLOB_CHUNK_MAX (256 * 1024)
@@ -95,7 +100,8 @@ typedef struct {
 typedef bool (*syncd_api_method_fn)(void *ctx, const struct sjson_value *params, api_role_t role,
 	struct sjson_out *out, syncd_api_error_t *err);
 
-#define SYNCD_API_MAX_EXT_METHODS 48
+#define SYNCD_API_MAX_EXT_METHODS 96
+#define SYNCD_API_MAX_EXT_CAPABILITIES 24
 /* name and summary must stay valid for the API's lifetime. Returns false when
  * the table is full or the name is taken. Register before clients connect, or
  * at any time (the table is locked). */
@@ -103,6 +109,19 @@ bool syncd_api_register_method(syncd_api_t *api, const char *name, api_role_t ro
 	syncd_api_method_fn fn, void *ctx);
 /* Adds a word to the capabilities list of syncd.hello / syncd.status (e.g. "sync.run"). */
 void syncd_api_add_capability(syncd_api_t *api, const char *capability);
+
+/* Who sent the request being handled on the calling thread. false outside a
+ * registered method's call. */
+typedef struct {
+	uid_t uid;
+	pid_t pid;
+	api_role_t role;
+	char client[64];
+} syncd_api_caller_t;
+bool syncd_api_current_caller(syncd_api_caller_t *out);
+
+/* Writes the object device.get answers with. false (nothing written) = unknown device. */
+bool syncd_api_write_device(syncd_api_t *api, const char *device, struct sjson_out *out);
 
 /* For code that changes the store outside the API (the sync orchestrator):
  * emits store.changed for the collection with its current sequence number. */

@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /* Calendar arithmetic and the device time zone (TIME_ZONE_INFORMATION). */
 #include "../pim_time.h"
 #include "record_builder.h"

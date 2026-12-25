@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 #include "../profile_dir.h"
 
 #include <assert.h>
@@ -19,7 +20,7 @@ int main(void)
 	char out[512];
 
 	/* root always gets the system path, whatever $HOME says */
-	profile_dir_default(true, "/home/eli", out, sizeof(out));
+	profile_dir_default(true, "/home/user", out, sizeof(out));
 	assert(!strcmp(out, "/var/lib/syncd/devices"));
 	profile_dir_default(true, NULL, out, sizeof(out));
 	assert(!strcmp(out, "/var/lib/syncd/devices"));
@@ -27,8 +28,8 @@ int main(void)
 	assert(!strcmp(out, PROFILE_DIR_SYSTEM));
 	/* anyone else: under their home; without a home, the system path (which they will fail to create,
 	 * loudly, rather than land in /tmp) */
-	profile_dir_default(false, "/home/eli", out, sizeof(out));
-	assert(!strcmp(out, "/home/eli/.syncd/devices"));
+	profile_dir_default(false, "/home/user", out, sizeof(out));
+	assert(!strcmp(out, "/home/user/.syncd/devices"));
 	profile_dir_default(false, NULL, out, sizeof(out));
 	assert(!strcmp(out, PROFILE_DIR_SYSTEM));
 	profile_dir_default(false, "", out, sizeof(out));

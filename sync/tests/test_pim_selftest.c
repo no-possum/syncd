@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * test_pim_selftest.c — the PIM scratch-record self-test against the stateful
  * fake device of the RRA write tests (socketpairs, no ports).

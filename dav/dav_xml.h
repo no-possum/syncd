@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * dav_xml.h -- the small XML reader and the text buffer the DAV server uses.
  *

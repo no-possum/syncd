@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * invoke_ops.h — CeRapiInvoke (opcode 0x45): run an exported function from a
  * DLL on the device, either as one buffered request/reply or as a raw
@@ -6,7 +7,7 @@
  * Wire behavior here is hardware-confirmed (HP Jornada 720, CE 3.0 build
  * 126, wire-captured). Developer-facing detail — writing the device-side
  * function, designing a stream protocol, pitfalls — lives in
- * docs/RAPI_INVOKE_DEVELOPER_GUIDE.md; this header is the host API contract.
+ * docs/architecture/RAPI.md; this header is the host API contract.
  *
  * Payloads are opaque. Nothing here swaps, interprets, or frames them: the
  * invoked function and its caller agree on the layout. Use the

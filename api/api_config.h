@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * api_config.h -- the [api] and [store] sections of syncd.conf.
  *
@@ -8,6 +9,7 @@
  *     socket_mode = "0660"
  *     # admin_group = "sudo"     # members get admin access (root always has it)
  *     # read_group = ""          # members get read-only access
+ *     device_writes = false      # let clients change files, registry, databases and the clock
  *
  *     [store]
  *     path = "/var/lib/syncd"
@@ -36,6 +38,7 @@ typedef struct {
 	unsigned socket_mode;
 	char admin_group[64];
 	char read_group[64];
+	bool device_writes; /* device.* methods that change the device; off by default */
 	char store_path[512];
 	store_conflict_policy_t conflict;
 	int test_force_role; /* tests only: >= 0 gives every caller that role */

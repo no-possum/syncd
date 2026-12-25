@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * fuse_mount.h — spawns/tears down a per-device rapi-fuse mount as part of
  * a device session's lifecycle, the same way ppp_link.c owns pppd's

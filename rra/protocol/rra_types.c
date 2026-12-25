@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 #include "rra_types.h"
 
 #include "../../support/wstr.h"

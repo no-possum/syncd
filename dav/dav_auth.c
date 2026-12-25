@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /* dav_auth.c -- see dav_auth.h. */
 #ifndef _DEFAULT_SOURCE
 #define _DEFAULT_SOURCE

@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * hotplug_scan.h — finds candidate tty devices without hardcoding a USB
  * vendor/product ID, matching the "deliberately dumb candidate device"

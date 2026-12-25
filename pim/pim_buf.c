@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 #include "pim_buf.h"
 
 #include <stdarg.h>

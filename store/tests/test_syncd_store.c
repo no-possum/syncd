@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /* The canonical store: identity, the two forms, change tracking, device sync
  * state, conflicts, re-pairing, crash behaviour of blob writes. */
 #ifndef _DEFAULT_SOURCE
@@ -7,9 +8,13 @@
 #include "../syncd_store.h"
 
 #include <assert.h>
+#include <errno.h>
+#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/resource.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 static char g_root[256];
@@ -675,6 +680,48 @@ static void test_names(void)
 	assert(syncd_store_open("", &s) == STORE_ERR_INVALID);
 }
 
+/* A write to the index that the system refuses, here because of a file size limit: the error names the cause, nothing
+ * of the store is lost, and the next run works. */
+static void test_write_failure(void)
+{
+	syncd_store_t *s = fresh();
+	syncd_store_sync_t *y = NULL;
+	for (int i = 0; i < 12; i++) { /* the log must be larger than SQLite's other files, which the limit also covers */
+		assert(syncd_store_sync_begin(s, "nada", "nada", 7, STORE_CONFLICT_DEVICE_WINS, &y) == STORE_OK);
+		int64_t c = 0;
+		assert(syncd_store_sync_collection(y, STORE_KIND_TASKS, NULL, "Task", 1, &c) == STORE_OK);
+		store_raw_t raw = { .type_id = 1, .object_id = 100 + (uint32_t)i, .payload = (const uint8_t *)"abcd", .length = 4 };
+		assert(syncd_store_sync_put(y, c, &raw, NULL, NULL, NULL, NULL) == STORE_OK);
+		assert(syncd_store_sync_commit(y, "ok", NULL) == STORE_OK);
+	}
+	char wal[300];
+	snprintf(wal, sizeof(wal), "%s/store.db-wal", g_root);
+	struct stat st;
+	assert(stat(wal, &st) == 0 && st.st_size > 65536);
+	struct rlimit old, low;
+	assert(getrlimit(RLIMIT_FSIZE, &old) == 0);
+	low = old;
+	low.rlim_cur = (rlim_t)st.st_size;
+	void (*before)(int) = signal(SIGXFSZ, SIG_IGN);
+	assert(setrlimit(RLIMIT_FSIZE, &low) == 0);
+	store_status_t r = syncd_store_sync_begin(s, "nada", "nada", 7, STORE_CONFLICT_DEVICE_WINS, &y);
+	assert(setrlimit(RLIMIT_FSIZE, &old) == 0);
+	signal(SIGXFSZ, before);
+	assert(r == STORE_ERR_IO);
+	const char *e = syncd_store_last_error(s);
+	assert(strstr(e, "COMMIT: disk I/O error (SQLite error 778") && strstr(e, strerror(EFBIG)));
+
+	store_check_report_t k;
+	assert(syncd_store_check(s, false, &k) == STORE_OK && store_check_clean(&k));
+	assert(syncd_store_sync_begin(s, "nada", "nada", 7, STORE_CONFLICT_DEVICE_WINS, &y) == STORE_OK);
+	assert(syncd_store_sync_commit(y, "ok", NULL) == STORE_OK);
+	store_collection_info_t *cols = NULL;
+	size_t n = 0;
+	assert(syncd_store_collections(s, "nada", &cols, &n) == STORE_OK && n == 1 && cols[0].item_count == 12);
+	free(cols);
+	syncd_store_close(s);
+}
+
 int main(void)
 {
 	test_names();
@@ -689,6 +736,7 @@ int main(void)
 	test_redecode();
 	test_crash_points();
 	test_hardening_and_backup();
+	test_write_failure();
 	if (system("rm -rf /tmp/syncd-store-test-??????") != 0)
 		return 1;
 	printf("syncd_store: all tests passed (%d stores)\n", g_roots);

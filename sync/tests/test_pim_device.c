@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * test_pim_device.c — decodes REAL Jornada 720 records (see
  * pim/tests/device_fixtures.inc for where they come from) and checks:

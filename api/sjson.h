@@ -1,6 +1,7 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * sjson.h -- a small JSON reader and writer for the public API
- * (docs/SYNCD_API_AND_STORE_DESIGN.md section 6). No dependencies beyond libc,
+ * (docs/design/SYNCD_API_AND_STORE_DESIGN.md section 6). No dependencies beyond libc,
  * so the client library can use it too. Every symbol is prefixed sjson_ so that
  * a program linking libsyncd-client together with jansson or json-c does not
  * get duplicate symbols.

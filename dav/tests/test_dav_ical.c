@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /* The iCalendar / vCard reader: classification, index fields, time ranges and text filters. */
 #ifndef _DEFAULT_SOURCE
 #define _DEFAULT_SOURCE

@@ -1,0 +1,43 @@
+Syncd 1.0.0 release tests, HP Jornada 720 (CE 3.0 build 126), Raspberry Pi 5, 2026-12-24 (local time).
+Excerpts of the tester's console output. Partner ids and personal data removed or left out.
+Run from the working copy (/home/.../build), not from a release archive.
+
+-- synchronisation --
+syncd sync now --full
+  files     device lists 3; read 3: 3 unchanged
+  contacts  device lists 2; read 2: 2 unchanged
+  calendar  device lists 3; read 3: 3 unchanged; to the device: 1 sent (0 new, 1 updated, 0 deleted), 0 still waiting
+  tasks     device lists 2; read 2: 2 unchanged
+  result: ok
+Before it: dav: updated <uid> <device>/calendar (from Thunderbird on another machine)
+Thunderbird over CalDAV, appointments and tasks: working (tester's report).
+An earlier full run the same day (15:10) finished "partial: some objects were not transferred". Its stream notes were
+not kept, so the cause is unknown. Two later runs finished ok.
+
+-- self-tests --
+rra-write <ip> pim-selftest --allow-write --allow-delete --stream Contact       11 passed, 0 failed
+rra-write <ip> pim-selftest --allow-write --allow-delete --stream Appointment   11 passed, 0 failed
+rra-write <ip> pim-selftest --allow-write --allow-delete --stream Task          11 passed, 0 failed (run twice)
+
+-- rapi --
+syncd rapi version            3.0 build 126          (also with sudo)
+syncd rapi files ls '\*.*'    15 entries
+
+-- store --
+syncd-store check                     40 referenced: 40 ok; 19 unreferenced; the store is sound
+syncd-store backup <dir>              index snapshot + 40 blob(s), 934995 bytes
+syncd-store check --store <dir>       40 ok; 0 unreferenced; the store is sound
+
+-- API --
+device.capabilities, device.info                    answered
+device.registry.list HKLM                           21 subkeys; "modified":null on each
+device.databases.list                               answered
+device.databases.records "\Categories Database"     two pages of 2, "next" followed
+partnership.list                                    slot 1 this host, slot 2 empty
+device.files.get /CAPT0001.BMP                      460854 bytes; cmp with the mounted copy: SAME
+device.files.get, then operation.cancel             state "cancelled", 0 of 460854 bytes read
+device.files.get started, then device.info          both accepted; device.info answered
+device.registry.set (create) / get / delete / get   key_created true; value 7; deleted; not_found
+
+-- docking --
+Redocked several times; the service came back with its network settings (tester's report).

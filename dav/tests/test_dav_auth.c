@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /* Passwords and the user list. */
 #ifndef _DEFAULT_SOURCE
 #define _DEFAULT_SOURCE

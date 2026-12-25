@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * test_registry_write_ops.c — Track B: fake-device tests for the registry WRITE family (create/set/delete + verify).
  *

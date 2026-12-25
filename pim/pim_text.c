@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /* pim_text.c — see pim_text.h. */
 #include "pim_text.h"
 

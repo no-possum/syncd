@@ -1,6 +1,7 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * rra_write.h — the device-mutating RRA operations, one function per librra
- * operation (docs/RRA_WRITE_DESIGN.md):
+ * operation (docs/design/RRA_WRITE_DESIGN.md):
  *
  *   rra_write_mark_unchanged   librra rra_syncmgr_mark_object_unchanged   policy: allow_ack
  *   rra_write_put_object       librra rra_syncmgr_put_single_object       policy: allow_put

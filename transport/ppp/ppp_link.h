@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * ppp_link.h — brings up a PPP link over a serial or USB-serial tty, the
  * missing piece between "a candidate tty exists" and "transport/control's

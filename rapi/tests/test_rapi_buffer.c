@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 #include "../wire/rapi_buffer.h"
 #include "../../support/wstr.h"
 

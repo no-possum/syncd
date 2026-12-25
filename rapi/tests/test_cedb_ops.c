@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * test_cedb_ops.c — WP5: fake-device tests for the CEDB read path.
  *
@@ -11,7 +12,7 @@
  * here are OURS: a green run means "matches the original's documented shapes
  * and survives hostile replies". What the device itself has confirmed lives
  * in test_cedb_real_fixtures.c (bytes captured from a Jornada) and in
- * docs/CEDB_WIRE_NOTES.md's ledger.
+ * docs/architecture/RAPI.md's ledger.
  */
 #define _DEFAULT_SOURCE
 #include "../ops/cedb_ops.h"

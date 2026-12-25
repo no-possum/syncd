@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * ioutil.h — blocking-with-timeout read/write over a bare fd.
  *

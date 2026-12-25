@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * wstr.h — UTF-8 <-> UTF-16LE conversion.
  *

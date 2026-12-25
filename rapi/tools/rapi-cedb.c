@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * rapi-cedb — the "database microscope" (roadmap WP5): list a device's CEDB
  * databases, inspect their metadata, and dump their records in text, JSON or
@@ -8,7 +9,7 @@
  * This is how we learn what the device's real databases look like (property
  * IDs, types, what PIM data lives where) before WP8 builds anything on top
  * of them, and the first thing to run against hardware to confirm the
- * wire shapes in docs/CEDB_WIRE_NOTES.md.
+ * wire shapes in docs/architecture/RAPI.md.
  *
  * Usage:
  *   rapi-cedb <device_ip> ls      [--type N] [--fad FLAGS] [--enum]
@@ -74,6 +75,7 @@
 #define _DEFAULT_SOURCE
 #include "../ops/cedb_ops.h"
 #include "tool_creds.h"
+#include "../../support/version_flag.h"
 
 #include <ctype.h>
 #include <errno.h>
@@ -1338,6 +1340,8 @@ static bool parse_u32(const char *s, uint32_t *out)
 
 int main(int argc, char **argv)
 {
+	if (version_flag(argc, argv, "rapi-cedb"))
+		return 0;
 	tool_creds_t creds;
 	tool_creds_init(&creds);
 

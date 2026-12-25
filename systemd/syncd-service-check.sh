@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: MIT
 # syncd-service-check.sh -- after installing the unit (and again after adding the hardening
 # drop-in) check that the service came up the way the manual `sudo syncd --daemon` did.
 # Read-only: it changes nothing. Run with sudo.
@@ -41,7 +42,7 @@ if [ -d "$PROFILE" ]; then
 	[ "$n" -gt 0 ] && ok "$PROFILE has $n entr$([ "$n" = 1 ] && echo y || echo ies), mode $(stat -c %a "$PROFILE")" || warn "$PROFILE is empty: the daemon will not know the device or its cached password"
 else warn "$PROFILE does not exist yet"; fi
 for legacy in /var/lib/synce-revisited/devices /root/.synce-revisited/devices /home/*/.synce-revisited/devices; do
-	[ -d "$legacy" ] && [ -n "$(ls -A "$legacy" 2>/dev/null)" ] && [ "$legacy" != "$PROFILE" ] && warn "profiles also exist in $legacy (an older build used it); see 'Profile directory' in syncd-systemd.md; copy with: sudo cp -a $legacy/. $PROFILE/"
+	[ -d "$legacy" ] && [ -n "$(ls -A "$legacy" 2>/dev/null)" ] && [ "$legacy" != "$PROFILE" ] && warn "profiles also exist in $legacy (an older build used it); see docs/INSTALL.md; copy with: sudo cp -a $legacy/. $PROFILE/"
 done
 
 echo; echo "== privileges of the running daemon"

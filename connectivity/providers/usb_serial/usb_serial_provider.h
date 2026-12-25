@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * usb_serial_provider.h — the CE3/HPC2000 USB-serial (ipaq) cradle provider.
  *

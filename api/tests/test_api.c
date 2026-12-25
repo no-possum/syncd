@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /* The public API end to end: a real server on a temp socket, the C client
  * library, raw-socket abuse, roles, events and their overflow behaviour. */
 #ifndef _DEFAULT_SOURCE
@@ -112,7 +113,7 @@ static void expect_reply(int fd, const char *request, const char *needle)
 	}
 }
 
-#define HELLO "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"syncd.hello\",\"params\":{\"client\":\"raw\",\"api\":\"0\"}}\n"
+#define HELLO "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"syncd.hello\",\"params\":{\"client\":\"raw\",\"api\":\"1\"}}\n"
 
 static void test_protocol(void)
 {
@@ -126,7 +127,7 @@ static void test_protocol(void)
 	expect_reply(fd, "[1,2,3]\n", "\"code\":\"invalid_request\"");
 	expect_reply(fd, "{\"jsonrpc\":\"1.0\",\"id\":3,\"method\":\"syncd.hello\"}\n", "\"code\":\"invalid_request\"");
 	expect_reply(fd, "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"syncd.hello\",\"params\":[1]}\n", "\"code\":\"invalid_request\"");
-	expect_reply(fd, HELLO, "\"api\":\"0.1\"");
+	expect_reply(fd, HELLO, "\"api\":\"1.0\"");
 	expect_reply(fd, "{\"jsonrpc\":\"2.0\",\"id\":\"abc\",\"method\":\"syncd.status\"}\n", "\"id\":\"abc\",\"result\":{\"daemon\":\"test-1\"");
 	expect_reply(fd, "{\"jsonrpc\":\"2.0\",\"id\":4,\"method\":\"no.such\"}\n", "\"code\":-32601");
 	expect_reply(fd, "{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":\"store.get\",\"params\":{\"uid\":7}}\n", "\"code\":-32602");
@@ -171,7 +172,7 @@ static void test_devices_and_prefs(void)
 	fixture_t f;
 	fixture_start(&f, "dev", -1);
 	syncd_client_t *c = connect_ok(&f, "test");
-	assert(strcmp(syncd_client_role(c), "admin") == 0 && strcmp(syncd_client_api_version(c), "0.1") == 0);
+	assert(strcmp(syncd_client_role(c), "admin") == 0 && strcmp(syncd_client_api_version(c), "1.0") == 0);
 	assert(syncd_client_has(c, "store") && syncd_client_has(c, "events") && !syncd_client_has(c, "teleport"));
 
 	syncd_device_t *d = NULL;

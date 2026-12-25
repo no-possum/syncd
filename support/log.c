@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 #define _DEFAULT_SOURCE /* clock_gettime/localtime_r under glibc's default profile */
 #include "log.h"
 

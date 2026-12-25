@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 #define _DEFAULT_SOURCE /* must precede any system header */
 #include "rapi_session.h"
 #include "../../support/log.h"
@@ -91,10 +92,17 @@ static bool connect_to(const char *device_ip, uint16_t port, int *out_fd)
 	return true;
 }
 
+static uint16_t g_default_port = RAPI_PORT;
+
+void rapi_session_set_default_port(uint16_t port)
+{
+	g_default_port = port ? port : RAPI_PORT;
+}
+
 rapi_session_open_result_t rapi_session_open(const char *device_ip, const char *password, uint8_t key,
 	rapi_session_t **out_session)
 {
-	return rapi_session_open_at(device_ip, RAPI_PORT, password, key, out_session);
+	return rapi_session_open_at(device_ip, g_default_port, password, key, out_session);
 }
 
 rapi_session_open_result_t rapi_session_open_at(const char *device_ip, uint16_t port, const char *password,

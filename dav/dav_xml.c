@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /* dav_xml.c -- see dav_xml.h. */
 #include "dav_xml.h"
 

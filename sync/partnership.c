@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 #ifndef _DEFAULT_SOURCE
 #define _DEFAULT_SOURCE
 #endif
@@ -8,6 +9,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <unistd.h>
 
 const char *partnership_status_str(partnership_status_t s)
@@ -218,6 +220,65 @@ static bool is_not_found(reg_status_t st, const reg_detail_t *d)
 	return st == REG_ERR_DEVICE && d->status == RAPI_WIN32_ERROR_FILE_NOT_FOUND;
 }
 
+/*
+ * A value that does not exist. [HW, Jornada 720, 2026-12-18] CE 3.0 answers
+ * CeRegQueryValueEx for a value that is not there with ERROR_INVALID_PARAMETER
+ * (87), not ERROR_FILE_NOT_FOUND (2): querying PId in a P2 key that exists but
+ * has never held a partnership returned 87 while P1 read normally. Both mean
+ * "no such value" here. For opening a key, see key_is_missing().
+ */
+#define WIN32_ERROR_INVALID_PARAMETER 87
+static bool is_value_missing(reg_status_t st, const reg_detail_t *d)
+{
+	return st == REG_ERR_DEVICE &&
+		(d->status == RAPI_WIN32_ERROR_FILE_NOT_FOUND || d->status == WIN32_ERROR_INVALID_PARAMETER);
+}
+
+/*
+ * [HW, Jornada 720, 2026-12-24] Opening a key that does not exist also answers
+ * 87. A slot that is wrongly taken for empty could be overwritten, so 87 alone
+ * is not enough: the key counts as missing only if the nearest parent that can
+ * be opened lists its subkeys to the end without it. Any doubt is "no".
+ */
+#define SUBKEYS_MAX 4096
+static bool key_is_missing(rapi_session_t *session, const char *key)
+{
+	char parent[160];
+	int n = snprintf(parent, sizeof(parent), "%s", key);
+	if (n < 0 || (size_t)n >= sizeof(parent))
+		return false;
+	char *cut = strrchr(parent, '\\');
+	const char *leaf = cut ? cut + 1 : key;
+	reg_detail_t d = {0};
+	rapi_hkey_t h = RAPI_HKEY_LOCAL_MACHINE;
+	if (cut) {
+		*cut = '\0';
+		reg_status_t st = rapi_op_reg_open_key(session, RAPI_HKEY_LOCAL_MACHINE, parent, &h, &d);
+		if (is_not_found(st, &d))
+			return true;
+		if (st == REG_ERR_DEVICE && d.status == WIN32_ERROR_INVALID_PARAMETER)
+			return key_is_missing(session, parent);
+		if (st != REG_OK)
+			return false;
+	}
+	bool missing = false;
+	for (uint32_t i = 0; i < SUBKEYS_MAX; i++) {
+		char *name = NULL;
+		reg_status_t st = rapi_op_reg_enum_key(session, h, i, &name, NULL, NULL, &d);
+		if (st != REG_OK) {
+			missing = st == REG_END;
+			break;
+		}
+		bool found = name && strcasecmp(name, leaf) == 0;
+		free(name);
+		if (found)
+			break;
+	}
+	if (cut)
+		rapi_op_reg_close_key(session, h, NULL);
+	return missing;
+}
+
 /* Opens for reading. PREG_OK / PREG_NOT_FOUND / PREG_ERROR. */
 static int rapi_query(partnership_rapi_ctx_t *c, const char *key, const char *value, reg_value_t *out)
 {
@@ -227,6 +288,11 @@ static int rapi_query(partnership_rapi_ctx_t *c, const char *key, const char *va
 	if (st != REG_OK) {
 		if (is_not_found(st, &d))
 			return PREG_NOT_FOUND;
+		if (st == REG_ERR_DEVICE && d.status == WIN32_ERROR_INVALID_PARAMETER &&
+			key_is_missing(c->session, key)) {
+			c->missing_reported_as_87++;
+			return PREG_NOT_FOUND;
+		}
 		set_error(c, "open", key, NULL, st, &d);
 		return PREG_ERROR;
 	}
@@ -234,9 +300,11 @@ static int rapi_query(partnership_rapi_ctx_t *c, const char *key, const char *va
 	st = rapi_op_reg_query_value(c->session, h, value, out, &d);
 	int rc = PREG_OK;
 	if (st != REG_OK) {
-		rc = is_not_found(st, &d) ? PREG_NOT_FOUND : PREG_ERROR;
+		rc = is_value_missing(st, &d) ? PREG_NOT_FOUND : PREG_ERROR;
 		if (rc == PREG_ERROR)
 			set_error(c, "query", key, value, st, &d);
+		else if (d.status == WIN32_ERROR_INVALID_PARAMETER)
+			c->missing_reported_as_87++;
 	}
 	rapi_op_reg_close_key(c->session, h, NULL);
 	return rc;

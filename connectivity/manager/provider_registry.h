@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * provider_registry.h — name/transport lookup for connectivity providers.
  * Register at startup (single-threaded); lookups afterwards are read-only.

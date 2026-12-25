@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * pim_status.h — status codes of the `pim` library: native decoders for the
  * Pocket Outlook records (Contact, Appointment, Task) that a Windows CE device
@@ -5,14 +6,14 @@
  *
  * `pim` is a pure-function library: payload bytes in, text out. It links only
  * `support`; it knows nothing about RRA sockets, RAPI or any store. See
- * docs/RRA_PIM_READ.md.
+ * docs/design/RRA_PIM_READ.md.
  *
- * VERIFICATION STATUS. Nothing in this library has been checked against a
- * payload from a real device yet. The record layout and the property ids come
- * from librra-0.14 (written against later Pocket PC devices) and, for the
+ * VERIFICATION STATUS. The record layout and the properties listed in
+ * docs/architecture/PIM.md were confirmed on a Jornada 720 (CE 3.0). The rest
+ * comes from librra-0.14 (written against later Pocket PC devices) and, for the
  * recurrence blob, from its agreement with the published Outlook recurrence
- * layout. Each file says what it relies on; docs/checklists/
- * RRA_PIM_HARDWARE_CHECKLIST.md collects what the Jornada has to confirm.
+ * layout. Each file says what it relies on;
+ * docs/hardware-tests/RRA_PIM_HARDWARE_CHECKLIST.md collects what the Jornada has to confirm.
  */
 #ifndef SYNCD_PIM_STATUS_H
 #define SYNCD_PIM_STATUS_H

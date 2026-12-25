@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 #include "rra_write.h"
 #include "../wire/rra_io.h"
 

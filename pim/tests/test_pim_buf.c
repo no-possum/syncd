@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /* Text helpers: UTF-16LE and Windows-1252 input, value escaping, line folding. */
 #include "../pim_buf.h"
 

@@ -1,8 +1,10 @@
+/* SPDX-License-Identifier: MIT */
 /* syncd_client.c -- see syncd_client.h. */
 #ifndef _DEFAULT_SOURCE
 #define _DEFAULT_SOURCE
 #endif
 #include "syncd_client.h"
+#include "syncd_client_internal.h"
 
 #include "../api/sjson.h"
 
@@ -29,7 +31,7 @@ struct syncd_client {
 	char **events; /* event lines that arrived while a call was waiting for its reply */
 	size_t event_count;
 	char api[16], daemon[32], role[16];
-	char capabilities[16][32];
+	char capabilities[48][32];
 	int capability_count;
 	syncd_error_t error;
 };
@@ -42,6 +44,11 @@ static void set_error(syncd_client_t *c, const char *code, const char *fmt, ...)
 	va_start(ap, fmt);
 	vsnprintf(c->error.message, sizeof(c->error.message), fmt, ap);
 	va_end(ap);
+}
+
+void syncd_client_internal_error(syncd_client_t *c, const char *code, const char *message)
+{
+	set_error(c, code, "%s", message);
 }
 
 static void copy(char *dst, size_t size, const char *src)
@@ -298,7 +305,7 @@ int syncd_client_connect(syncd_client_t **out, const char *socket_path, const ch
 	copy(c->daemon, sizeof(c->daemon), sjson_get_string(result, "daemon", ""));
 	copy(c->role, sizeof(c->role), sjson_get_string(result, "role", ""));
 	const sjson_value_t *caps = sjson_get(result, "capabilities");
-	for (const sjson_value_t *v = caps ? caps->first_child : NULL; v && c->capability_count < 16; v = v->next)
+	for (const sjson_value_t *v = caps ? caps->first_child : NULL; v && c->capability_count < (int)(sizeof(c->capabilities) / sizeof(c->capabilities[0])); v = v->next)
 		if (v->type == SJSON_STRING)
 			copy(c->capabilities[c->capability_count++], sizeof(c->capabilities[0]), v->string);
 	sjson_free(msg);

@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /* The whole transaction over real TCP on loopback: listener -> activation hook ->
  * two connections back -> read -> raw capture store -> cleanup. Port 19921. */
 #include "fake_device.h"

@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /* The raw capture store: payload preservation, digest, metadata, atomic commit. */
 #ifndef _DEFAULT_SOURCE
 #define _DEFAULT_SOURCE

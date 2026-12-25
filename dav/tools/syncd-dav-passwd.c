@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * syncd-dav-passwd -- manages the DAV user list (default /etc/syncd/dav-users).
  *
@@ -18,6 +19,7 @@
 #endif
 #include "../dav_auth.h"
 #include "../dav_config.h"
+#include "../../support/version_flag.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -74,6 +76,8 @@ static void print_user(const char *name, bool read_only, void *ctx)
 
 int main(int argc, char **argv)
 {
+	if (version_flag(argc, argv, "syncd-dav-passwd"))
+		return 0;
 	const char *file = DAV_USERS_FILE_DEFAULT, *command = NULL, *name = NULL;
 	int read_only = -1;
 	bool from_stdin = false;

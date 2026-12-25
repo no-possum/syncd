@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * test_cedb_write_ops.c — WP9: the CEDB WRITE family (CeCreateDatabase 0x0d,
  * CeDeleteDatabase 0x0f, CeWriteRecordProps 0x11, CeDeleteRecord 0x12).

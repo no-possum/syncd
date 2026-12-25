@@ -1,5 +1,7 @@
+/* SPDX-License-Identifier: MIT */
 /* api_runtime.c -- see api_runtime.h. */
 #include "api_runtime.h"
+#include "syncd_version.h"
 
 #include "../support/log.h"
 #include "../sync/sync_prefs.h"
@@ -48,7 +50,7 @@ bool syncd_api_runtime_start(const char *config_path, const char *profile_dir)
 		sr_info("store: %s", g_config.store_path);
 	}
 	syncd_api_options_t options = {.store = g_store, .profile_dir = profile_dir, .config_path = config_path,
-		.daemon_version = SYNCD_DAEMON_VERSION, .config = &g_config};
+		.daemon_version = SYNCD_VERSION, .config = &g_config};
 	g_api = syncd_api_create(&options);
 	if (g_api)
 		g_server = syncd_api_server_start(g_api, &g_config, err, sizeof(err));
@@ -101,6 +103,14 @@ store_conflict_policy_t syncd_api_runtime_conflict_policy(void)
 	store_conflict_policy_t p = g_api ? g_config.conflict : STORE_CONFLICT_DEVICE_WINS;
 	pthread_mutex_unlock(&g_lock);
 	return p;
+}
+
+bool syncd_api_runtime_device_writes(void)
+{
+	pthread_mutex_lock(&g_lock);
+	bool on = g_api && g_config.device_writes;
+	pthread_mutex_unlock(&g_lock);
+	return on;
 }
 
 void syncd_api_runtime_socket_path(char *out, size_t out_size)

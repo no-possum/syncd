@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /* Host-side id lists: librra's deleted-id detection, purge and register,
  * without its implicit rewrite. No device, no network. */
 #include "../store/rra_idset.h"

@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * connection.h — the transport-neutral description of an established
  * (or establishing) device link. Everything above the connectivity layer

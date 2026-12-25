@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /* dav_config.c -- see dav_config.h. */
 #include "dav_config.h"
 

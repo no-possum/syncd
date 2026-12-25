@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * test_device_session.c — the unified device-session lifecycle without
  * hardware: a fake connectivity provider (no pppd; "devices" are loopback

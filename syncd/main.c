@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * syncd — daemon entry point.
  *
@@ -156,8 +157,12 @@
 #include "control_server.h"
 #include "../api/api_runtime.h"
 #include "../dav/dav_runtime.h"
+#include "device_api.h"
 #include "device_ops.h"
+#include "operations.h"
+#include "session_service.h"
 #include "sync_service.h"
+#include "../support/version_flag.h"
 
 #include <fcntl.h>
 #include <errno.h>
@@ -460,6 +465,11 @@ static void directory_state_hook(const device_session_info_t *info)
 	syncd_api_runtime_device_state(info->label, device_session_state_name(info->state),
 		info->profile ? info->profile->name : NULL, info->connection ? info->connection->local_ip : NULL,
 		info->connection ? info->connection->remote_ip : NULL);
+	session_service_device_state(info->label, device_session_state_name(info->state),
+		info->profile ? info->profile->name : NULL, info->connection ? info->connection->local_ip : NULL,
+		info->connection ? info->connection->remote_ip : NULL);
+	if (info->state == DEVICE_SESSION_CLOSING || info->state == DEVICE_SESSION_CLOSED)
+		operations_session_gone(info->label);
 	/* sync engine: automatic run on "ready", cancel on "closing" */
 	sync_service_device_state(info->label, device_session_state_name(info->state),
 		info->profile ? info->profile->name : NULL);
@@ -469,6 +479,51 @@ static void one_shot_state_hook(void *hook_ctx, const device_session_info_t *inf
 {
 	(void)hook_ctx;
 	directory_state_hook(info);
+}
+
+/* session.reconnect: the slot winds down as if the device had been removed and
+ * starts again like a re-attach that arrived meanwhile (see session_thread_main). */
+static session_reconnect_result_t reconnect_session(const char *session_id)
+{
+	session_reconnect_result_t r = SESSION_RECONNECT_NO_SESSION;
+	pthread_mutex_lock(&g_sessions_lock);
+	for (int i = 0; i < MAX_SESSIONS; i++) {
+		device_session_t *slot = &g_sessions[i];
+		if (!slot->in_use || strcmp(slot->tty_path, session_id) != 0)
+			continue;
+		if (slot->stop_requested || g_shutdown_requested) {
+			r = SESSION_RECONNECT_BUSY;
+			break;
+		}
+		sr_info("[%s] restarting the session on request", slot->tty_path);
+		slot->reattach_pending = 1;
+		slot->stop_requested = 1;
+		r = SESSION_RECONNECT_OK;
+		break;
+	}
+	pthread_mutex_unlock(&g_sessions_lock);
+	return r;
+}
+
+/* The public API's device side: jobs, sessions, sync, device operations. All
+ * of it needs the API; without it each part stays off. */
+static void start_api_services(bool daemon)
+{
+	session_service_sources_t sources = {.connectivity = g_connectivity, .network = g_network,
+		.reconnect = daemon ? reconnect_session : NULL};
+	operations_start(); /* first: the others queue their work there */
+	session_service_start(&sources);
+	sync_service_start(g_profile_dir, g_config_path);
+	device_api_start(g_profile_dir);
+	device_ops_start(g_profile_dir, g_config_path);
+}
+
+/* Before syncd_api_runtime_stop(). */
+static void stop_api_services(void)
+{
+	operations_stop();
+	sync_service_stop();
+	session_service_stop();
 }
 
 /* Resolved once in main(); the string device sessions mount under. */
@@ -670,11 +725,8 @@ static int run_daemon(const char *control_socket_path)
 	/* The public API (api.sock) and the canonical store. Optional: if it
 	 * cannot start, the reason is logged and everything else carries on. */
 	syncd_api_runtime_start(g_config_path, g_profile_dir);
-	/* The sync engine and the device operations the CLI uses, both served
-	 * through the public API. They need the API; without it they stay off. */
-	sync_service_start(g_profile_dir, g_config_path);
 	device_ops_set_control_socket(control_socket_path);
-	device_ops_start(g_profile_dir, g_config_path);
+	start_api_services(true);
 	syncd_dav_runtime_start(g_config_path); /* CalDAV/CardDAV on the store; off unless [services.dav] enabled */
 	printf("Waiting for ATTACH/REMOVE notifications (expects a udev shim forwarding $DEVPATH/$DEVNAME)...\n");
 
@@ -817,7 +869,7 @@ static int run_daemon(const char *control_socket_path)
 	}
 
 	syncd_dav_runtime_stop(); /* before the API: it serves the API's store */
-	sync_service_stop();
+	stop_api_services();
 	syncd_api_runtime_stop();
 	close(g_dccm_listener);
 	close(ctrl_fd);
@@ -846,8 +898,7 @@ static int run_one_shot(const char *tty_path, syncd_transport_type_t transport)
 	/* Lets `syncd status` / `syncd partnership ...` find this session too. */
 	bool serving_queries = control_server_start_query_thread(SYNCD_CONTROL_SOCKET_DEFAULT, g_profile_dir);
 	if (syncd_api_runtime_start(g_config_path, g_profile_dir)) { /* refuses quietly if a daemon already serves api.sock */
-		sync_service_start(g_profile_dir, g_config_path);
-		device_ops_start(g_profile_dir, g_config_path);
+		start_api_services(false);
 		syncd_dav_runtime_start(g_config_path);
 	}
 
@@ -856,7 +907,7 @@ static int run_one_shot(const char *tty_path, syncd_transport_type_t transport)
 	int rc = device_session_run(&config, &candidate, NULL) == DEVICE_SESSION_ENDED ? 0 : 1;
 
 	syncd_dav_runtime_stop();
-	sync_service_stop();
+	stop_api_services();
 	syncd_api_runtime_stop();
 	if (serving_queries)
 		control_server_stop_query_thread();
@@ -866,6 +917,12 @@ static int run_one_shot(const char *tty_path, syncd_transport_type_t transport)
 
 int main(int argc, char **argv)
 {
+	if (version_flag(argc, argv, "syncd"))
+		return 0;
+	if (argc == 2 && !strcmp(argv[1], "version")) {
+		printf("syncd %s\n", SYNCD_VERSION);
+		return 0;
+	}
 	setvbuf(stdout, NULL, _IOLBF, 0); /* line-buffered: keep prints interleaved sanely with stderr logs during live debugging */
 
 	/* `syncd status`, `syncd partnership list`, ...: a word (not an option)
@@ -982,7 +1039,8 @@ int main(int argc, char **argv)
 				"[--no-fuse-mount] [--fuse-path PATH] [--mount-user NAME] [--fuse-read-only] [--password-wait SECONDS]\n"
 				"       network: [--config FILE] [--net-share | --net-forward --net-masquerade --net-dns] "
 				"[--net-upstream IFACE] [--net-dns-upstream IP[,IP]] [--net-set network.KEY=VALUE]\n"
-				"       housekeeping commands: %s help\n", argv[0], argv[0]);
+				"       housekeeping commands: %s help\n"
+				"       version: %s --version\n", argv[0], argv[0], argv[0]);
 			return 2;
 		}
 	}

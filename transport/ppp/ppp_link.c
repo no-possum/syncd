@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * ppp_link.c — COMPATIBILITY SHIM over the connectivity layer.
  *

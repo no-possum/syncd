@@ -1,10 +1,11 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * pim_selftest.h — the RRA write self-test (rra_write_selftest) with a PIM
  * scratch record: create one Contact, Appointment or Task that this run
  * invents, read it back, acknowledge it, update it, read it back, delete it.
  *
  * It answers, on real hardware, the questions the encoder cannot answer by
- * itself (docs/PIM_WRITE.md):
+ * itself (docs/architecture/PIM.md):
  *   - does the device accept a record written by pim_encode at all;
  *   - does it store the record as sent, or re-shape it (order, extra properties);
  *   - does an update built on the read-back record change just the edited fields;

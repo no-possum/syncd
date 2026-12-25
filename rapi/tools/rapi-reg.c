@@ -1,8 +1,9 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * rapi-reg — read-only registry browser over RAPI (roadmap WP4a). No write
  * subcommands exist: set/mkkey/rm* are WP4b and will sit behind
  * --allow-write. Every wire shape it exercises is NOT YET CONFIRMED on
- * hardware; record what you see in docs/HARDWARE_FINDINGS.md.
+ * hardware; record what you see in docs/hardware-tests/PROTOCOL_FINDINGS.md.
  *
  * Usage:
  *   rapi-reg <device_ip> get  <HIVE> <path> [<value>]
@@ -27,6 +28,7 @@
 #endif
 #include "../ops/registry_ops.h"
 #include "tool_creds.h"
+#include "../../support/version_flag.h"
 
 #include <ctype.h>
 #include <errno.h>
@@ -311,6 +313,8 @@ static void usage(const char *argv0)
 
 int main(int argc, char **argv)
 {
+	if (version_flag(argc, argv, "rapi-reg"))
+		return 0;
 	tool_creds_t creds;
 	tool_creds_init(&creds);
 

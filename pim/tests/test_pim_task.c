@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /* Task -> VTODO. Records are SYNTHETIC (librra's property table, made-up content). */
 #include "pim_test_util.h"
 

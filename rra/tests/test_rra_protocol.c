@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /* Discovery, subscription and notification handling against scripted replies
  * (socketpair; no ports). See fake_device.h for where the byte shapes come from. */
 #include "fake_device.h"

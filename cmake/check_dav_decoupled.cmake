@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 # Fails if the DAV server library starts depending on RRA, RAPI, the PIM codecs
 # or the API. dav/ is a front end over the canonical store: "HTTP in, store
 # calls out". The only RRA-tree header it may use is the shared SHA-256

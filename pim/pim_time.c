@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 #include "pim_time.h"
 
 #include <stdio.h>

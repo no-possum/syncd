@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * byteorder.h — little-endian conversion shim.
  *

@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * rra_sha256.h — SHA-256 (FIPS 180-4), self-contained.
  *

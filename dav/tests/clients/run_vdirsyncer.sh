@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: MIT
 # Two-way sync between the Syncd DAV server and plain folders with vdirsyncer,
 # a real CalDAV/CardDAV sync client. Checks discovery, download, upload,
 # update and delete in both directions.

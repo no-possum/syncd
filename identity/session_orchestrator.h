@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * session_orchestrator.h — the identity-resolution layer: given an
  * already-established connection (a transport-neutral syncd_connection_t;

@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * test_fuse_mount_creds.c — WP2b: credential handoff from fuse_mount_start()
  * to the rapi-fuse child. A shell script stands in for rapi-fuse: it records

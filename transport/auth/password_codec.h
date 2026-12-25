@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * password_codec.h — the XOR password scheme shared by both device
  * connections (RE findings §5).

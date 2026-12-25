@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * raw capture store -> pim decode -> canonical store, end to end on disk.
  * The payloads are SYNTHETIC records (see pim/tests/record_builder.h); the

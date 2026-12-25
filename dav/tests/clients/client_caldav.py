@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
 """Drives the Syncd DAV server with the python `caldav` client library
 (https://github.com/python-caldav/caldav), the way a calendar application would:
 discovery from the bare server address, then events and tasks end to end.

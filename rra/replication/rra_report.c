@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 #include "rra_report.h"
 
 #include <inttypes.h>

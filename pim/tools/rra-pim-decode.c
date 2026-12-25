@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * rra-pim-decode — decode captured Contact / Appointment / Task objects to
  * vCard 3.0 / iCalendar 2.0, OFFLINE. It never talks to the device: it reads
@@ -32,6 +33,7 @@
 #define _DEFAULT_SOURCE
 #endif
 #include "../../sync/pim_ingest.h"
+#include "../../support/version_flag.h"
 
 #include <dirent.h>
 #include <errno.h>
@@ -132,6 +134,8 @@ static void print_tz(const pim_tz_t *tz)
 
 int main(int argc, char **argv)
 {
+	if (version_flag(argc, argv, "rra-pim-decode"))
+		return 0;
 	const char *store_dir = NULL, *device = NULL, *canon_dir = NULL, *tz_file = NULL, *file = NULL, *kind_name = NULL;
 	const char *streams[8];
 	size_t stream_count = 0;

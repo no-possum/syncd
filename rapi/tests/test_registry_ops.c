@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * test_registry_ops.c — WP4a: fake-device tests for the registry read path.
  *

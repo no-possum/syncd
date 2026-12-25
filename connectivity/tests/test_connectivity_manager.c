@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * test_connectivity_manager.c — the connectivity manager without hardware:
  * fake providers (no pppd), the real address allocator / network manager with

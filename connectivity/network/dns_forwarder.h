@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * dns_forwarder.h — a small per-link DNS forwarder (native replacement for
  * the syncd-dns-forwarder.py proof of concept).

@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * test_sync_prefs.c — global [services]/[services.sync] parsing, the
  * per-device sidecar round trip, and the "global wins" rule. No network.

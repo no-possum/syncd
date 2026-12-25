@@ -1,6 +1,7 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * api_server.h -- the JSON-RPC front end of the API core: a unix stream socket,
- * one JSON-RPC 2.0 message per line (docs/SYNCD_API_AND_STORE_DESIGN.md 6.2).
+ * one JSON-RPC 2.0 message per line (docs/design/SYNCD_API_AND_STORE_DESIGN.md 6.2).
  *
  * Who is calling is taken from the kernel (SO_PEERCRED), never from the
  * message. Roles:

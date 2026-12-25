@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 #define _DEFAULT_SOURCE
 #include "../ops/file_ops.h"
 #include "../../support/byteorder.h"

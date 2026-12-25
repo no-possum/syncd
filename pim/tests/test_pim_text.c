@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /* The vCard / iCalendar text reader. */
 #include "../pim_text.h"
 

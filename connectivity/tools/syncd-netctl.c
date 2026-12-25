@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * syncd-netctl — drives Syncd's network manager by hand, without a device.
  *
@@ -34,6 +35,7 @@
 #define _DEFAULT_SOURCE
 #endif
 #include "../network/network_manager.h"
+#include "../../support/version_flag.h"
 
 #include <signal.h>
 #include <stdio.h>
@@ -60,6 +62,8 @@ static int usage(void)
 
 int main(int argc, char **argv)
 {
+	if (version_flag(argc, argv, "syncd-netctl"))
+		return 0;
 	if (argc < 2)
 		return usage();
 	const char *cmd = argv[1];

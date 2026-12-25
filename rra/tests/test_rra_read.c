@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /* The read-only transaction end to end against the scripted device
  * (socketpairs; no ports). See fake_device.h for where the byte shapes come from. */
 #include "fake_device.h"

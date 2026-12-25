@@ -1,9 +1,10 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * rapi-sys — the system/misc RAPI family from the command line (roadmap WP-S):
  * the ops of the original misc.c plus ports of pkillall / prun / pshortcut /
  * rapiconfig / psettime / synce-list-programs. Standalone: opens its own
  * port-990 session, like rapi-reg and rapi-cedb. Every wire shape here is
- * [SRC] until a hardware run is logged in docs/HARDWARE_FINDINGS.md.
+ * [SRC] until a hardware run is logged in docs/hardware-tests/PROTOCOL_FINDINGS.md.
  *
  * Usage:  rapi-sys <device_ip> <command> [args] [options]
  *
@@ -58,6 +59,7 @@
 #include "../ops/system_ops.h"
 #include "../ops/version_ops.h"
 #include "tool_creds.h"
+#include "../../support/version_flag.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -725,6 +727,8 @@ static void usage(const char *argv0)
 
 int main(int argc, char **argv)
 {
+	if (version_flag(argc, argv, "rapi-sys"))
+		return 0;
 	tool_creds_t creds;
 	tool_creds_init(&creds);
 	char *pos[MAX_POSITIONAL];

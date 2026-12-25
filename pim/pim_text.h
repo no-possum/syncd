@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * pim_text.h — a small reader for vCard 3.0 / iCalendar 2.0 text, used by the
  * encoders (text -> device record). It only splits the text into content

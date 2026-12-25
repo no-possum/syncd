@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 #define _DEFAULT_SOURCE
 #include "../control/dccm_control.h"
 #include "../../support/byteorder.h"

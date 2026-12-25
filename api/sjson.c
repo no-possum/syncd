@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /* sjson.c -- see sjson.h. */
 #include "sjson.h"
 

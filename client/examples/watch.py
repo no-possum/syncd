@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
 """Syncd's API needs no library: it is one JSON object per line on a unix socket.
 This prints the daemon status, then every event as it happens."""
 import json
@@ -20,7 +21,7 @@ def call(method, **params):
             return message["result"]
 
 
-print(call("syncd.hello", client="watch.py", api="0"))
+print(call("syncd.hello", client="watch.py", api="1"))
 print(call("syncd.status"))
 call("events.subscribe", topics=["*"])
 for line in lines:

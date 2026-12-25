@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /* pim_internal.h — shared by the three record decoders; not a public header. */
 #ifndef SYNCD_PIM_INTERNAL_H
 #define SYNCD_PIM_INTERNAL_H

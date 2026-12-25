@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * rra_session.h — one RRA session: the command channel and the data channel
  * the device opened back to the host (librra rrac.c: struct _RRAC), plus the
@@ -34,7 +35,7 @@ void rra_limits_default(rra_limits_t *limits);
  * WRITE POLICY. A session is read-only unless its owner turns individual
  * classes of device-mutating messages on. Everything defaults to false; the
  * gate in wire/rra_command.c and the data-channel sender in wire/rra_data.c
- * consult this and nothing else. See docs/RRA_WRITE_DESIGN.md.
+ * consult this and nothing else. See docs/design/RRA_WRITE_DESIGN.md.
  *
  *   allow_ack     0x65 host->device "mark object unchanged" (changes the
  *                 device's per-object sync state, not the object)

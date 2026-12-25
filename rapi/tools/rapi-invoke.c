@@ -1,7 +1,8 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * rapi-invoke — call an exported function in a device-side DLL via
  * CeRapiInvoke (opcode 0x45). Standalone: opens its own port-990
- * connection. See docs/RAPI_INVOKE_DEVELOPER_GUIDE.md.
+ * connection. See docs/architecture/RAPI.md.
  *
  * Usage:
  *   rapi-invoke <device_ip> <dll> <function> [options]
@@ -31,6 +32,7 @@
 #include "../ops/version_ops.h"
 #include "../../support/log.h"
 #include "tool_creds.h"
+#include "../../support/version_flag.h"
 
 #include <ctype.h>
 #include <stdio.h>
@@ -163,6 +165,8 @@ static int run_stream(const char *ip, const char *password, uint8_t key, const c
 
 int main(int argc, char **argv)
 {
+	if (version_flag(argc, argv, "rapi-invoke"))
+		return 0;
 	if (argc < 4) {
 		fprintf(stderr, "usage: %s <device_ip> <dll> <function> [--hex H | --text S] [--repeat N] "
 			"[--stream [--send H] [--then-version]] [--timeout N] %s\n", argv[0], tool_creds_usage());

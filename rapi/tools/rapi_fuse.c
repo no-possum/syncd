@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * rapi_fuse.c — Milestone 4: a read-only FUSE mount of a RAPI-connected
  * device's filesystem. This is the milestone that actually delivers
@@ -97,6 +98,7 @@
 #include "../ops/file_ops.h"
 #include "../../support/log.h"
 #include "../../support/secure.h"
+#include "../../support/version_flag.h"
 
 #include <errno.h>
 #include <poll.h>
@@ -689,7 +691,7 @@ static void print_usage(const char *argv0)
 {
 	fprintf(stderr, "usage: %s <device_ip> <mountpoint> [--read-write] [--cred-fd N] [-- <fuse options>]\n", argv0);
 	fprintf(stderr, "\n");
-	fprintf(stderr, "  Mount of a RAPI-connected device's filesystem (Milestone 4/5). Read-only\n");
+	fprintf(stderr, "  Mount of a RAPI-connected device's filesystem. Read-only\n");
 	fprintf(stderr, "  unless --read-write is given — see this file's header comment on why write\n");
 	fprintf(stderr, "  support defaults off. Runs single-threaded and in the foreground: the\n");
 	fprintf(stderr, "  underlying RAPI session is one sequential wire connection and cannot\n");
@@ -752,6 +754,8 @@ static bool read_credentials(int fd, char *password, size_t password_size, uint8
 
 int main(int argc, char **argv)
 {
+	if (version_flag(argc, argv, "rapi-fuse"))
+		return 0;
 	if (argc < 3) {
 		print_usage(argv[0]);
 		return 2;

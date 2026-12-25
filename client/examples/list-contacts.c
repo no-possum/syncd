@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * list-contacts.c -- the smallest useful Syncd client: print every contact
  * the canonical store holds for a device, as vCards.

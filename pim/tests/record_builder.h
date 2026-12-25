@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * record_builder.h — test helper that assembles a property-stream record
  * (see pim_record.h for the layout). The records the tests build with it are

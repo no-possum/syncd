@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * test_system_ops.c — fake-device tests for the system/misc op family.
  *

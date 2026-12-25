@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 #include "rra_status.h"
 
 const char *rra_status_str(rra_status_t status)

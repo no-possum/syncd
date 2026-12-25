@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * librra_write_harness.c.txt — how the golden bytes in test_rra_write_wire.c
  * were produced. NOT part of the build (hence .txt).

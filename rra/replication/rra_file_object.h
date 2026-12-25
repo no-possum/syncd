@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * rra_file_object.h — the payload of an object in the "File" datastore.
  *

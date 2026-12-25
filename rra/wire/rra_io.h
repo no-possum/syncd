@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * rra_io.h — deadline-based exact read/write on a socket.
  *

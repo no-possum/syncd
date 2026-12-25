@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * device_session.c — see device_session.h. The body below is syncd/main.c's
  * run_device_session() as validated on hardware (USB, password, RAPI probe,

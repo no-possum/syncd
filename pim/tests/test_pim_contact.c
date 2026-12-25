@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * Contact -> vCard 3.0. Every record here is SYNTHETIC: built from librra's
  * property table, with made-up people. None is a device capture.

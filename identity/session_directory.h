@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * session_directory.h — the in-process table of LIVE device sessions.
  *

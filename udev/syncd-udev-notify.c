@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * syncd-udev-notify — the RUN+= target for 85-syncd.rules.
  *

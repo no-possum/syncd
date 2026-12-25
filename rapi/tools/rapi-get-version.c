@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * rapi-get-version — a minimal standalone tool proving the first real RAPI
  * :990 call against actual hardware (opcode 0x3b, CeGetVersionEx),
@@ -35,6 +36,7 @@
 #include "tool_creds.h"
 #include "../../support/byteorder.h"
 #include "../../support/wstr.h"
+#include "../../support/version_flag.h"
 
 #include <stdint.h>
 #include <stdio.h>
@@ -45,6 +47,8 @@
 
 int main(int argc, char **argv)
 {
+	if (version_flag(argc, argv, "rapi-get-version"))
+		return 0;
 	tool_creds_t creds;
 	tool_creds_init(&creds);
 

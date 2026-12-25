@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * dav_auth.h -- who may use the DAV server.
  *

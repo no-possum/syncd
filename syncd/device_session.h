@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * device_session.h — the unified device-session lifecycle (networking guide
  * §6.2, Phase 3).

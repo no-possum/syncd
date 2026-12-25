@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /* test_tool_creds.c — WP2c: option parsing and password sources. No ports. */
 #define _DEFAULT_SOURCE
 #include "../tools/tool_creds.h"

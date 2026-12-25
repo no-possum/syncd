@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * pim_task.c — Task record -> iCalendar 2.0 VTODO (RFC 5545).
  *

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 # Installed by syncd's build (see CMakeLists.txt and
 # transport/ppp/ppp_link.c's ppp_link_open()) as
 # /etc/ppp/peers/syncd.

@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * rra_write_runs.h — the two multi-session write procedures built on
  * rra_write.h. Both need several separate RRA sessions, because the effect of

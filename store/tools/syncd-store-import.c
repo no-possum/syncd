@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * syncd-store-import -- brings the objects of an rra-pull capture directory
  * (rra/store: <capture>/<device>/<datastore>/<oid>.meta + .bin) into the
@@ -13,6 +14,10 @@
  * UTF-16LE relative path; content). Contact / Appointment / Task objects are
  * imported raw-only; their decoded forms come from the PIM codecs.
  *
+ * Only for a datastore the store has nothing of yet: a capture says nothing
+ * about what changed since, so importing one over synchronised data would put
+ * old versions over newer ones. Such a datastore is skipped.
+ *
  * Run it as the user that owns the store (root for /var/lib/syncd). It is
  * safe while syncd is running; clients see the new items on their next
  * store.changes call.
@@ -22,6 +27,7 @@
 #endif
 #include "../../rra/store/rra_store.h"
 #include "../syncd_store.h"
+#include "../../support/version_flag.h"
 
 #include <dirent.h>
 #include <stdio.h>
@@ -110,8 +116,23 @@ static bool decode_file(const uint8_t *p, size_t len, store_decoded_t *d, char *
 	return path[0] != '\0';
 }
 
+/* Whether the store has ever held anything of this kind for the device (deleted items count). -1 = cannot tell. */
+static int already_in_store(syncd_store_t *store, const char *device, store_kind_t kind)
+{
+	int64_t collection = 0;
+	store_status_t s = syncd_store_collection_find(store, device, kind, NULL, &collection);
+	if (s == STORE_ERR_NOT_FOUND)
+		return 0;
+	store_collection_info_t info;
+	if (s == STORE_OK)
+		s = syncd_store_collection_info(store, collection, &info);
+	return s == STORE_OK ? info.seq > 0 : -1;
+}
+
 int main(int argc, char **argv)
 {
+	if (version_flag(argc, argv, "syncd-store-import"))
+		return 0;
 	const char *capture = NULL, *device = NULL, *store_path = "/var/lib/syncd";
 	bool dry_run = false;
 	for (int i = 1; i < argc; i++) {
@@ -152,7 +173,7 @@ int main(int argc, char **argv)
 	syncd_store_t *store = NULL;
 	syncd_store_sync_t *sync = NULL;
 	int rc = 0;
-	unsigned imported = 0, unchanged = 0, failed = 0, undecoded_files = 0;
+	unsigned imported = 0, unchanged = 0, failed = 0, undecoded_files = 0, skipped = 0;
 	struct dirent *de;
 	while (rc == 0 && (de = readdir(dd))) {
 		if (de->d_name[0] == '.' || de->d_name[0] == '_')
@@ -164,7 +185,8 @@ int main(int argc, char **argv)
 			continue;
 		int64_t collection = 0;
 		struct dirent *oe;
-		while (rc == 0 && (oe = readdir(od))) {
+		bool skip = false;
+		while (rc == 0 && !skip && (oe = readdir(od))) {
 			size_t nl = strlen(oe->d_name);
 			if (nl != 13 || strcmp(oe->d_name + 8, ".meta") != 0)
 				continue;
@@ -192,6 +214,22 @@ int main(int argc, char **argv)
 			if (!store && syncd_store_open(store_path, &store) != STORE_OK) {
 				fprintf(stderr, "cannot open the store at %s: %s\n", store_path, syncd_store_last_error(NULL));
 				rc = 1;
+			}
+			if (rc == 0 && collection == 0) {
+				int has = already_in_store(store, device, kind);
+				if (has < 0) {
+					fprintf(stderr, "cannot read the store: %s\n", syncd_store_last_error(store));
+					rc = 1;
+				} else if (has) {
+					fprintf(stderr, "  %s: skipped. The store already has this from '%s', maybe newer; 'syncd sync now --full' "
+							"reads the device again\n", entry.datastore, device);
+					skip = true;
+					skipped++;
+				}
+			}
+			if (skip) {
+				free(payload);
+				continue;
 			}
 			if (rc == 0 && !sync &&
 				syncd_store_sync_begin(store, device, entry.device, entry.have_partner_id ? entry.partner_id : 0,
@@ -238,7 +276,11 @@ int main(int argc, char **argv)
 		}
 	}
 	syncd_store_close(store);
-	printf("%s%u imported, %u already present, %u failed%s\n", dry_run ? "dry run: " : "", imported, unchanged, failed,
+	printf("%s%u imported, %u already present, %u failed", dry_run ? "dry run (the store was not looked at): " : "",
+		imported, unchanged, failed);
+	if (skipped)
+		printf(", %u datastore(s) skipped", skipped);
+	printf("%s\n",
 		undecoded_files ? " (some File objects did not match the expected layout and were kept raw only)" : "");
-	return rc != 0 || failed ? 1 : 0;
+	return rc != 0 || failed || skipped ? 1 : 0;
 }

@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * rra_report.h — plain-text rendering of a transaction report, shared by
  * rra-pull and any later CLI so they describe a run the same way. The text

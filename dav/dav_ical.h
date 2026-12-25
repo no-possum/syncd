@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * dav_ical.h -- just enough iCalendar and vCard reading for a DAV server.
  *

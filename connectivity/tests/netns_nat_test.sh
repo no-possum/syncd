@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: MIT
 # netns_nat_test.sh — end-to-end test of Syncd's PPP-NAT network manager with
 # the REAL nft and iptables, but no Jornada: the "device" is a network
 # namespace. Needs root. Not part of ctest; run it by hand:

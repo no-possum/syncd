@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * dav_http.h -- the small HTTP/1.1 server under the DAV front end.
  *

@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /* sync_service_test.h -- test seam of the sync service (see sync_service.h). */
 #ifndef SYNCD_SYNC_SERVICE_TEST_H
 #define SYNCD_SYNC_SERVICE_TEST_H

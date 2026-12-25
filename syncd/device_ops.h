@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * device_ops.h -- the housekeeping CLI, served through the public API so that
  * `syncd <command>` works without sudo.

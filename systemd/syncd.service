@@ -1,6 +1,7 @@
+# SPDX-License-Identifier: MIT
 # syncd: Windows CE / Pocket PC sync daemon (device link, store, CalDAV/CardDAV)
 #
-# Install:   sudo cp syncd.service /etc/systemd/system/
+# Install:   sudo cp systemd/syncd.service /etc/systemd/system/
 #            sudo systemctl daemon-reload
 #            sudo systemctl enable --now syncd
 # Logs:      journalctl -u syncd -f
@@ -8,8 +9,8 @@
 #
 # --daemon keeps running in the foreground (it does not fork), so Type=simple is right.
 # Device profiles and cached device passwords live in /var/lib/syncd/devices whether the daemon is
-# started by this unit or by `sudo syncd --daemon`. If you used an older build, read "Profile
-# directory" in syncd-systemd.md before the first start.
+# started by this unit or by `sudo syncd --daemon`. If you used an older build, read "If you
+# used an early build" in docs/INSTALL.md before the first start.
 
 [Unit]
 Description=syncd - Windows CE device sync daemon

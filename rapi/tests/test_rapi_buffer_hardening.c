@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * test_rapi_buffer_hardening.c — WP1 (wire-layer hardening) tests.
  *

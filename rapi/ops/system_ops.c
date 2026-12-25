@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * system_ops.c — see system_ops.h for the contract, the departures from the
  * original misc.c, and the evidence status of every wire shape (all [SRC]).

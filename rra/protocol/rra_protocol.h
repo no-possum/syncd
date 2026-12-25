@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * rra_protocol.h — the command-channel conversations of the read path:
  * discovery, subscription, and the event pump.

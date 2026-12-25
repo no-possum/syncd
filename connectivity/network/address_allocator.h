@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * address_allocator.h — hands out host/device IPv4 address pairs for
  * point-to-point device links, and remembers who holds which pair.

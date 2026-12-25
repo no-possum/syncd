@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /* The two multi-session procedures (acknowledgement experiment, scratch-object
  * self-test) against the stateful fake device, including the ways a real
  * device might differ from what librra expects. Port 19924 for the one test

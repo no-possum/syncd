@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * rra_pull.h — the synchronization orchestrator's RRA entry point: the ONE
  * place where RAPI and RRA meet (brief section 6.3).

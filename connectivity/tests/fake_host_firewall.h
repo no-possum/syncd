@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * fake_host_firewall.h — an in-memory stand-in for the host's `nft` and
  * `iptables`, plugged into firewall_manager's exec hook. Lets the firewall and

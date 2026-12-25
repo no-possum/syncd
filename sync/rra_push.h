@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * rra_push.h — rra_pull_run with a post-read body and a write policy: the
  * RAPI-activated transaction the RRA write path runs in. Like rra_pull.c this

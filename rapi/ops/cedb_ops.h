@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * cedb_ops.h — WP5: the CEDB (Windows CE object-store database) READ path
  * over RAPI. Enumerate databases, inspect their metadata, open one, step
@@ -15,7 +16,7 @@
  * ways; OidGetInfo for databases; open by OID and by name; sorted opens;
  * seeks; record decoding for LPWSTR/BLOB/UI4/I2/I4/FILETIME). What is still
  * only assumed — BOOL/UI2/R8 values, the exact end-of-data framing, and the
- * OidGetInfo RECORD/FILE branches — is listed in docs/CEDB_WIRE_NOTES.md,
+ * OidGetInfo RECORD/FILE branches — is listed in docs/architecture/RAPI.md,
  * which is the authoritative confirmed-vs-assumed ledger and also records
  * every place this deliberately differs from the original.
  *

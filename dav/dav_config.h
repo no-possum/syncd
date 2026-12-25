@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * dav_config.h -- the [services.dav] section of syncd.conf.
  *

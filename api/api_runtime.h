@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * api_runtime.h -- what syncd/main.c calls: brings the store, the API core and
  * the JSON-RPC socket up and down as one unit, and forwards device lifecycle
@@ -14,8 +15,6 @@
 
 #include <stdbool.h>
 
-#define SYNCD_DAEMON_VERSION "0.9.0-dev"
-
 /* config_path NULL = /etc/syncd/syncd.conf. Returns true if the API is serving. */
 bool syncd_api_runtime_start(const char *config_path, const char *profile_dir);
 void syncd_api_runtime_stop(void);
@@ -24,6 +23,8 @@ void syncd_api_runtime_stop(void);
 syncd_api_t *syncd_api_runtime_api(void);
 syncd_store_t *syncd_api_runtime_store(void);
 store_conflict_policy_t syncd_api_runtime_conflict_policy(void);
+/* [api] device_writes; false when the API is not running. */
+bool syncd_api_runtime_device_writes(void);
 /* The socket path the API is serving on, "" when it is not running. Copied into `out`. */
 void syncd_api_runtime_socket_path(char *out, size_t out_size);
 

@@ -1,10 +1,18 @@
-# Syncd configuration — network sections (networking guide Phase 2).
-# Install as /etc/syncd/syncd.conf, or pass --config FILE to syncd.
-# Every value shown is the built-in default: with no file at all, a device
-# syncs over PPP and gets NO internet access.
+# Syncd configuration.
+# Install as /etc/syncd/syncd.conf, or pass --config FILE to syncd. Restart the
+# daemon after a change (sudo systemctl restart syncd). Every value shown is the
+# built-in default: with no file at all a device connects over PPP and is
+# synchronised only on request, nothing on it is changed, the local API is on,
+# the DAV server is off, and the device gets NO internet access.
+# A full reference is in docs/CONFIGURATION.md.
 #
-# The network manager reads [network...]; the replication switches at the end
-# of this file are [services] and [services.sync]. Other sections are ignored.
+# Sections: [network...] the link and internet sharing, [services...] what runs
+# on it, [api] and [store] the programming interface and the stored data, [sync]
+# what a synchronisation may change on the device, [services.dav] the
+# CalDAV/CardDAV server. An unknown key is an error that names the file and line,
+# and it may stop only the part it belongs to: after a change, look for
+# "not started" and "configuration error" in  journalctl -u syncd . Unknown
+# sections, and unknown keys directly under [services], are ignored.
 
 [network]
 enabled = true                  # master switch for everything below
@@ -29,27 +37,29 @@ bridge_chain = "auto"           # iptables chain for the two accept rules a DROP
                                 # "auto" (DOCKER-USER, else FORWARD, else none), "none", or a chain name
 table = "syncd"                 # name of the nftables table Syncd owns
 
-# Internet sharing for the Jornada = the three switches together:
+# Internet sharing for the device = the three switches together
+# (docs/NETWORKING.md):
 #   [network.forwarding]
 #   enabled = true
 #   masquerade = true
 #   dns_forwarding = true
 # (same as running:  syncd --net-share ...)
 
-# --- Replication switches (read by the `syncd sync ...` commands and, once it
-# lands, by the RRA replication engine). These are the GLOBAL switches: a
-# per-device preference (syncd sync enable|disable STREAM DEVICE) can turn a
-# stream off for one device, but can never turn on what is off here.
+# ---------------------------------------------------------------------------
+# What is synchronised. These are the GLOBAL switches: a per-device preference
+# (syncd sync enable|disable STREAM DEVICE) can turn a stream off for one
+# device, but can never turn on what is off here.
+# ---------------------------------------------------------------------------
 
 [services]
 rra_enabled = true              # master switch for all replication
 
 [services.sync]
-automatic = false               # start replicating as soon as a device connects
-files = true                    # RRA type "File"
-contacts = true                 # RRA type "Contact"
-calendar = true                 # RRA type "Appointment"
-tasks = true                    # RRA type "Task"
+automatic = false               # synchronise as soon as a device is ready; otherwise: syncd sync now
+files = true                    # the device's synchronised folder
+contacts = true                 # contacts
+calendar = true                 # appointments
+tasks = true                    # tasks
 
 # ---------------------------------------------------------------------------
 # Public API and canonical store (docs/SYNCD_API.md)
@@ -60,8 +70,12 @@ socket = "/run/syncd/api.sock"
 socket_group = "syncd"          # members of this group may use the API without sudo
                                 # (create it once: sudo groupadd syncd; sudo usermod -aG syncd <you>)
 socket_mode = "0660"            # never world-accessible; "0600" = root only
-# admin_group = "sudo"          # members get admin rights (passwords, preferences); root always has them
-# read_group = ""               # members get read-only access
+# admin_group = "sudo"          # members get admin rights (passwords, preferences, partnerships);
+                                # root always has them
+# read_group = ""               # members get read-only access: that includes reading any file, registry
+                                # key and database of a connected device
+device_writes = false           # true: device.* API methods may change the device (files: any user of the API;
+                                # registry, databases, clock: admins only). Synchronization is not affected
 
 [store]
 path = "/var/lib/syncd"         # SQLite index + content files; root-only
@@ -72,8 +86,8 @@ conflict = "device"             # when both sides changed the same item:
                                 # the losing version is always kept in the item's history
 
 # ---------------------------------------------------------------------------
-# Sync engine (docs/SYNC_ENGINE.md): what a synchronization may change on the
-# DEVICE. Which streams run is [services.sync] above plus each device's own
+# Sync engine (docs/architecture/SYNC_ENGINE.md): what a synchronisation may
+# change on the DEVICE. Which streams run is [services.sync] above plus each device's own
 # preferences; which side wins a conflict is [store] conflict.
 # ---------------------------------------------------------------------------
 [sync]
@@ -81,8 +95,10 @@ acknowledge = true              # once the store has safely kept a changed objec
                                 # in sync (it stops listing it as changed). Does not alter the object.
 push = false                    # send host-side creates and updates to the device
 push_deletes = false            # delete on the device what was deleted on the host
-push_pim = false                # with push: also write contacts, appointments and tasks.
-                                # Leave off until `rra-write pim-selftest` has passed.
+push_pim = false                # with push: also write contacts, appointments and tasks (what a
+                                # CalDAV/CardDAV client creates or edits). Off = those changes wait.
+                                # Tested on a Jornada 720. Check another device model first with
+                                # `rra-write <ip> pim-selftest --allow-write --allow-delete --stream Task`.
 settle_seconds = 3              # wait this long after a device is ready before an automatic sync
 
 # ---------------------------------------------------------------------------

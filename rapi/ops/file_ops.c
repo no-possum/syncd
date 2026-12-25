@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * file_ops.c — see file_ops.h for the module-level contract, the porting
  * convention, and the three documented deviations from the original.
@@ -351,6 +352,8 @@ bool rapi_op_read_file(rapi_session_t *session, rapi_handle_t file_handle, void 
 	if (out_bytes_read)
 		*out_bytes_read = bytes_read;
 
+	if (buffer && bytes_read > bytes_to_read) /* more than was asked for would not fit the caller's buffer */
+		return false;
 	if (buffer && bytes_read > 0) {
 		if (!rapi_buffer_read_bytes(recv, buffer, bytes_read))
 			return false;

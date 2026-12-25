@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * syncd-dav-serve -- TEST TOOL: runs the DAV server on a store directory
  * without the daemon and without a device.
@@ -14,6 +15,7 @@
 #define _DEFAULT_SOURCE
 #endif
 #include "../dav_server.h"
+#include "../../support/version_flag.h"
 
 #include <signal.h>
 #include <stdio.h>
@@ -38,6 +40,8 @@ static void on_changed(void *ctx, int64_t collection)
 
 int main(int argc, char **argv)
 {
+	if (version_flag(argc, argv, "syncd-dav-serve"))
+		return 0;
 	const char *store_dir = NULL, *seed = NULL;
 	dav_config_t config;
 	dav_config_defaults(&config);

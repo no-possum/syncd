@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * syncd_cli.c — `syncd <command>`: the host-side housekeeping that the desktop
  * half of ActiveSync used to do, as ordinary commands.
@@ -19,6 +20,7 @@
  *   syncd sync types [DEVICE]
  *   syncd sync enable|disable|default STREAM [DEVICE]
  *   syncd sync now [DEVICE] [--full]
+ *   syncd rapi [--device DEVICE] version|files|invoke|cedb|registry|system ...
  *
  * WITHOUT SUDO. Run by an ordinary user, a command goes to the running syncd
  * over the public API socket (group "syncd"): the daemon runs the command and
@@ -129,6 +131,7 @@ static void usage(FILE *out)
 		"status and devices\n"
 		"  status                               the running syncd and its live sessions\n"
 		"  devices                              every device this host knows\n"
+		"  version                              the version of this program\n"
 		"  device info [DEVICE]                 version, CPU, storage, memory, power (live)\n"
 		"  device forget DEVICE --yes           drop the host's profile, cached password and sync settings\n"
 		"\n"
@@ -154,6 +157,10 @@ static void usage(FILE *out)
 		"  sync enable|disable|default STREAM [DEVICE]\n"
 		"                                       per-device preference; STREAM: files contacts calendar tasks\n"
 		"  sync now [DEVICE] [--full]           synchronize now and show the result; --full re-reads every object\n"
+		"\n"
+		"direct RAPI access (what the standalone rapi-* tools do)\n"
+		"  rapi [--device DEVICE] version|files|invoke|cedb|registry|system ...\n"
+		"                                       see: syncd rapi help\n"
 		"\n"
 		"DEVICE is a device name or a session id (tty). It may be omitted when exactly one fits.\n"
 		"\n"
@@ -490,23 +497,32 @@ static bool resolve_name(cli_t *cli, const char *selector, char *out, size_t out
 	return false;
 }
 
-static rapi_session_t *open_rapi(cli_t *cli, const target_t *t)
+/* The password for `t`: the one given on this command, else the cached one, else "".
+ * False when a source the caller asked for failed (already reported). */
+static bool device_password(cli_t *cli, const target_t *t, char *password, size_t size)
 {
-	char password[TOOL_CREDS_MAX_PASSWORD] = "";
-
+	password[0] = '\0';
 	if (!cli->creds_resolved) {
 		if (!tool_creds_resolve(&cli->creds))
-			return NULL;
+			return false;
 		cli->creds_resolved = true;
 	}
 	if (tool_creds_password(&cli->creds)) {
-		snprintf(password, sizeof(password), "%s", tool_creds_password(&cli->creds));
+		snprintf(password, size, "%s", tool_creds_password(&cli->creds));
 	} else if (t->name[0]) {
 		device_profile_t p;
 		if (device_registry_load(profile_dir(cli), t->name, &p))
-			snprintf(password, sizeof(password), "%s", p.cached_password);
+			snprintf(password, size, "%s", p.cached_password);
 		sr_secure_zero(&p, sizeof(p));
 	}
+	return true;
+}
+
+static rapi_session_t *open_rapi(cli_t *cli, const target_t *t)
+{
+	char password[TOOL_CREDS_MAX_PASSWORD];
+	if (!device_password(cli, t, password, sizeof(password)))
+		return NULL;
 
 	rapi_session_t *s = NULL;
 	uint16_t port = cli->rapi_port ? (uint16_t)cli->rapi_port : RAPI_PORT;
@@ -573,11 +589,12 @@ static void print_sync_report(const sjson_value_t *rep, const char *indent)
 			printf("%s%-9s not on the device\n", indent, sjson_get_string(s, "stream", "?"));
 			continue;
 		}
-		printf("%s%-9s device lists %llu (%llu changed); read %llu: %llu new, %llu updated, %llu unchanged; "
+		printf("%s%-9s device lists %llu (%llu changed); read %llu: %llu new, %llu recognised, %llu updated, %llu unchanged; "
 			"%llu removed; %llu acknowledged\n", indent, sjson_get_string(s, "stream", "?"),
 			(unsigned long long)jnum(s, "listed"), (unsigned long long)jnum(s, "changed"),
 			(unsigned long long)jnum(s, "fetched"),
-			(unsigned long long)(jnum(s, "created") + jnum(s, "relinked")), (unsigned long long)jnum(s, "updated"),
+			(unsigned long long)jnum(s, "created"), (unsigned long long)jnum(s, "relinked"),
+			(unsigned long long)jnum(s, "updated"),
 			(unsigned long long)jnum(s, "unchanged"), (unsigned long long)jnum(s, "removed"),
 			(unsigned long long)jnum(s, "acknowledged"));
 		uint64_t sent = jnum(s, "pushed_created") + jnum(s, "pushed_updated") + jnum(s, "pushed_deleted");
@@ -1325,10 +1342,15 @@ static int cmd_partnership_show(cli_t *cli, const char *selector, bool detail)
 	if (pship_read(&ps, &t)) {
 		print_table(&ps, &t, detail);
 		rc = 0;
-		if (cli->raw) {
-			printf("\nHKLM\\%s (raw, read-only):\n", PARTNERSHIP_KEY_PARTNERS);
-			dump_key(ps.session, RAPI_HKEY_LOCAL_MACHINE, PARTNERSHIP_KEY_PARTNERS, 3, 2);
-		}
+		if (detail && ps.rapi_ctx.missing_reported_as_87)
+			printf("note:     the device answered status 87 for %d value(s) that are not there; read as \"no such value\"\n",
+				ps.rapi_ctx.missing_reported_as_87);
+	}
+	/* The raw dump enumerates what is really there and does not depend on
+	 * the table read having worked, so it is still useful when that fails. */
+	if (cli->raw) {
+		printf("\nHKLM\\%s (raw, read-only):\n", PARTNERSHIP_KEY_PARTNERS);
+		dump_key(ps.session, RAPI_HKEY_LOCAL_MACHINE, PARTNERSHIP_KEY_PARTNERS, 3, 2);
 	}
 	pship_close(&ps);
 	return rc;
@@ -1895,12 +1917,234 @@ static bool too_many(const cli_t *cli, int max)
 	return true;
 }
 
+/* ===================== rapi: the rapi-* tools as subcommands ===================== */
+
+/* The main() of each rapi/tools/rapi-*.c, renamed by CMakeLists.txt. */
+int rapi_get_version_main(int argc, char **argv);
+int rapi_probe_main(int argc, char **argv);
+int rapi_invoke_main(int argc, char **argv);
+int rapi_cedb_main(int argc, char **argv);
+int rapi_reg_main(int argc, char **argv);
+int rapi_sys_main(int argc, char **argv);
+
+static const struct {
+	const char *name, *alias;
+	const char *title; /* what the tool prints as its own name */
+	int (*run)(int argc, char **argv);
+	const char *help;
+} g_rapi[] = {
+	{"version", NULL, "syncd rapi version", rapi_get_version_main,
+		"  version                              Windows CE version of the device\n"},
+	{"files", "probe", "syncd rapi files", rapi_probe_main,
+		"  files ls|attrs|size|cat PATH         e.g. files ls '\\My Documents\\*.*'  (also: rapi probe)\n"
+		"  files pull REMOTE LOCAL [--force]    copy a device file to this host\n"
+		"  files cp SRC DST | rm PATH           on the device; needs --allow-write\n"},
+	{"invoke", NULL, "syncd rapi invoke", rapi_invoke_main,
+		"  invoke DLL FUNCTION [--text S | --hex H] [--stream] ...\n"
+		"                                       call an exported function of a device DLL\n"},
+	{"cedb", NULL, "syncd rapi cedb", rapi_cedb_main,
+		"  cedb ls | info OID | records OID | dump OID | dump-all --out DIR\n"
+		"  cedb create-db | write | delete-record | delete-db | selftest\n"
+		"                                       need --allow-write and/or --allow-delete\n"},
+	{"registry", "reg", "syncd rapi registry", rapi_reg_main,
+		"  registry ls|dump HIVE [PATH]         HIVE: HKLM HKCU HKCR HKU\n"
+		"  registry get HIVE PATH [VALUE]\n"},
+	{"system", "sys", "syncd rapi system", rapi_sys_main,
+		"  system info|store|memory|power|folders|programs\n"
+		"  system clock|exec|shortcut|reg-backup    need --allow-write\n"
+		"  system kill-all|sync-time|memory-set|reg-restore   need --allow-danger\n"},
+};
+#define RAPI_FAMILIES (sizeof(g_rapi) / sizeof(g_rapi[0]))
+
+static void rapi_usage(FILE *out)
+{
+	fprintf(out, "usage: syncd rapi [options] <command> ...\n\n");
+	for (size_t i = 0; i < RAPI_FAMILIES; i++)
+		fputs(g_rapi[i].help, out);
+	fprintf(out,
+		"\n"
+		"These run the same code as the standalone rapi-* tools; everything after the command word\n"
+		"goes to it unchanged. Where a tool's own usage text says <device_ip>, leave it out here.\n"
+		"\n"
+		"options, before the command word\n"
+		"  --device DEVICE       which connected device; not needed when only one is connected\n"
+		"  --ip IP               talk to this address without asking the running syncd\n"
+		"  --profile-dir DIR, --control-socket PATH, --api-socket PATH\n"
+		"  %s\n"
+		"\n"
+		"With sudo, a locked device is opened with the password syncd has cached. Without sudo the\n"
+		"device's address comes from the API (group \"syncd\"), and a locked device also needs -W and -k KEY.\n",
+		tool_creds_usage());
+}
+
+/* Not root: find the device through the public API. */
+static bool resolve_target_api(cli_t *cli, const char *selector, target_t *t)
+{
+	memset(t, 0, sizeof(*t));
+	syncd_client_t *c = api_connect(cli, false);
+	if (!c)
+		return false;
+	syncd_device_t *list = NULL;
+	size_t n = 0;
+	if (syncd_client_devices(c, &list, &n) != 0) {
+		api_print_error(c, "cannot list the devices");
+		syncd_client_close(c);
+		return false;
+	}
+	int matches = 0;
+	for (size_t i = 0; i < n; i++) {
+		if (!list[i].connected || strcmp(list[i].state, "ready") != 0 || !list[i].device_address[0])
+			continue;
+		if (selector && strcasecmp(list[i].device, selector) != 0)
+			continue;
+		if (matches++ == 0) {
+			snprintf(t->name, sizeof(t->name), "%s", list[i].device);
+			snprintf(t->ip, sizeof(t->ip), "%s", list[i].device_address);
+			t->live = true;
+		}
+	}
+	free(list);
+	syncd_client_close(c);
+	if (matches == 1)
+		return true;
+	if (matches > 1)
+		fprintf(stderr, "several devices are connected; name one with --device (see: syncd devices)\n");
+	else if (selector)
+		fprintf(stderr, "device '%s' is not connected and ready.\n", selector);
+	else
+		fprintf(stderr, "no device is connected and ready.\n");
+	return false;
+}
+
+/* True when the words for the tool already bring their own password source. */
+static bool has_credentials(int argc, char **argv)
+{
+	for (int i = 0; i < argc && strcmp(argv[i], "--") != 0; i++)
+		if (!strcmp(argv[i], "--password-fd") || !strcmp(argv[i], "-W") ||
+			!strcmp(argv[i], "--prompt-password") || !strcmp(argv[i], "-P"))
+			return true;
+	return false;
+}
+
+/* argv[1] is "rapi". Options up to the command word are ours, the rest is the tool's. */
+static int cmd_rapi(cli_t *cli, int argc, char **argv)
+{
+	static const char *const with_value[] = {"--ip", "--rapi-port", "--profile-dir", "--control-socket",
+		"--api-socket", "--password-fd", "-k", "-P"};
+	const char *selector = NULL;
+	char *ours[32];
+	int nours = 0, i = 2;
+	ours[nours++] = argv[0];
+	for (; i < argc && argv[i][0] == '-'; i++) {
+		if (!strcmp(argv[i], "--help") || !strcmp(argv[i], "-h")) {
+			rapi_usage(stdout);
+			return 0;
+		}
+		if (!strcmp(argv[i], "--device")) {
+			if (++i >= argc) {
+				fprintf(stderr, "--device needs a value\n");
+				return 2;
+			}
+			selector = argv[i];
+			continue;
+		}
+		bool value = false, known = !strcmp(argv[i], "-W") || !strcmp(argv[i], "--prompt-password");
+		for (size_t k = 0; k < sizeof(with_value) / sizeof(with_value[0]); k++)
+			value |= !strcmp(argv[i], with_value[k]);
+		if ((!known && !value) || nours + 2 > (int)(sizeof(ours) / sizeof(ours[0]))) {
+			fprintf(stderr, "unexpected option '%s' before the command word (try: syncd rapi help)\n", argv[i]);
+			return 2;
+		}
+		ours[nours++] = argv[i];
+		if (value && i + 1 < argc)
+			ours[nours++] = argv[++i];
+	}
+	if (!parse_args(cli, nours, ours))
+		return 2;
+	if (i >= argc || !strcmp(argv[i], "help")) {
+		rapi_usage(i >= argc ? stderr : stdout);
+		return i >= argc ? 2 : 0;
+	}
+
+	size_t f = 0;
+	while (f < RAPI_FAMILIES && strcmp(argv[i], g_rapi[f].name) != 0 &&
+		(!g_rapi[f].alias || strcmp(argv[i], g_rapi[f].alias) != 0))
+		f++;
+	if (f == RAPI_FAMILIES) {
+		fprintf(stderr, "unknown command: syncd rapi %s\n\n", argv[i]);
+		rapi_usage(stderr);
+		return 2;
+	}
+	char **rest = argv + i + 1;
+	int nrest = argc - i - 1;
+	if (nrest > 0 && (!strcmp(rest[0], "--help") || !strcmp(rest[0], "-h") || !strcmp(rest[0], "help"))) {
+		fputs(g_rapi[f].help, stdout);
+		return 0;
+	}
+
+	target_t t;
+	/* The control socket is root's; an explicitly named one is used as asked. */
+	bool via_api = geteuid() != 0 && !cli->ip_opt && !strcmp(cli->socket_path, SYNCD_CONTROL_SOCKET_DEFAULT);
+	if (!(via_api ? resolve_target_api(cli, selector, &t) : resolve_target(cli, selector, &t)))
+		return 1;
+
+	/* ip, --password-fd N, -k KEY, then the caller's words */
+	char **av = calloc((size_t)nrest + 7, sizeof(*av));
+	if (!av)
+		return 1;
+	char fdnum[16], key[16];
+	int ac = 0, rc = 1, pfd[2] = {-1, -1};
+	av[ac++] = (char *)g_rapi[f].title;
+	av[ac++] = t.ip;
+	if (t.key) {
+		snprintf(key, sizeof(key), "%u", (unsigned)t.key);
+		av[ac++] = (char *)"-k";
+		av[ac++] = key;
+	}
+	if (!has_credentials(nrest, rest)) {
+		char password[TOOL_CREDS_MAX_PASSWORD] = "";
+		if (!device_password(cli, &t, password, sizeof(password)))
+			goto out;
+		if (password[0]) {
+			/* Through a pipe, like the rapi-fuse handoff: never on argv. It fits the pipe buffer. */
+			size_t len = strlen(password);
+			bool sent = pipe(pfd) == 0 && write(pfd[1], password, len) == (ssize_t)len;
+			if (pfd[1] >= 0)
+				close(pfd[1]);
+			sr_secure_zero(password, sizeof(password));
+			if (!sent) {
+				fprintf(stderr, "cannot hand over the password: %s\n", strerror(errno));
+				goto out;
+			}
+			snprintf(fdnum, sizeof(fdnum), "%d", pfd[0]);
+			av[ac++] = (char *)"--password-fd";
+			av[ac++] = fdnum;
+		}
+	}
+	for (int k = 0; k < nrest; k++)
+		av[ac++] = rest[k];
+
+	rapi_session_set_default_port((uint16_t)cli->rapi_port);
+	rc = g_rapi[f].run(ac, av);
+	if (rc == 2)
+		fprintf(stderr, "(with `syncd rapi`, leave <device_ip> out; see: syncd rapi help)\n");
+out:
+	free(av);
+	return rc;
+}
+
 int syncd_cli_main(int argc, char **argv)
 {
 	cli_t cli;
 	memset(&cli, 0, sizeof(cli));
 	cli.socket_path = SYNCD_CONTROL_SOCKET_DEFAULT;
 	tool_creds_init(&cli.creds);
+
+	if (argc > 1 && !strcmp(argv[1], "rapi")) {
+		int rapi_rc = cmd_rapi(&cli, argc, argv);
+		tool_creds_wipe(&cli.creds);
+		return rapi_rc;
+	}
 
 	if (!parse_args(&cli, argc, argv)) {
 		fprintf(stderr, "try: syncd help\n");

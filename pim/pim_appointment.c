@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * pim_appointment.c — Appointment record -> iCalendar 2.0 VEVENT (RFC 5545).
  *

@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /* dav_http.c -- see dav_http.h. */
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE /* memmem, strcasestr, accept4 */

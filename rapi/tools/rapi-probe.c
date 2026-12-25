@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * rapi-probe — Milestone 3: the promoted, CMake-integrated form of the
  * earlier rapi-file-probe.c. Same four subcommands, same behavior — this
@@ -38,6 +39,7 @@
 #define _DEFAULT_SOURCE
 #include "../ops/file_ops.h"
 #include "tool_creds.h"
+#include "../../support/version_flag.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -275,6 +277,8 @@ static int cmd_size(rapi_session_t *session, const char *path)
 
 int main(int argc, char **argv)
 {
+	if (version_flag(argc, argv, "rapi-probe"))
+		return 0;
 	tool_creds_t creds;
 	tool_creds_init(&creds);
 

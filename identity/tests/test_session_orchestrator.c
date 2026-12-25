@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 #define _DEFAULT_SOURCE
 #include "../session_orchestrator.h"
 #include "../../support/byteorder.h"

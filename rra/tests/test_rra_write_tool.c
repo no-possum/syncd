@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /* The rra-write binary, end to end, against a fake RAPI server (port 19925)
  * and the stateful fake RRA device (which dials the tool's listener on port
  * 19926 each time CeStartReplication arrives, as repllog.exe would).

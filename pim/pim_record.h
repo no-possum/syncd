@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * pim_record.h — the property-stream form of a Pocket Outlook record, as RRA
  * delivers Contact, Appointment and Task objects.

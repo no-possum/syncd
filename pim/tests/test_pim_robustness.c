@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * Robustness: the decoders are fed damaged and random input and must neither
  * crash nor read out of bounds (this suite is meant to run under ASan/UBSan),

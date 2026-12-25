@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * syncd_store.c -- canonical store: SQLite index + content-addressed blob files.
  * See syncd_store.h for the contract.
@@ -13,6 +14,7 @@
 #include "syncd_store.h"
 
 #include "../rra/store/rra_sha256.h"
+#include "../support/log.h"
 
 #include <dirent.h>
 #include <errno.h>
@@ -77,7 +79,7 @@ typedef struct {
 	uint32_t oid;
 } row_t;
 
-static _Thread_local char g_err[256];
+static _Thread_local char g_err[512];
 
 static void set_err(const char *fmt, ...)
 {
@@ -371,10 +373,57 @@ static store_status_t blob_read(const char *root, const char *sha, uint64_t offs
 
 /* ---------- small SQLite helpers ---------- */
 
+/*
+ * "disk I/O error" covers some thirty different failures. SQLite tells its log which file, which call and
+ * which errno it was; the last such line of this thread goes into the error text and the daemon's log.
+ */
+static _Thread_local int g_sqlite_log_code;
+static _Thread_local char g_sqlite_log[300];
+
+static bool is_storage_code(int code)
+{
+	switch (code & 0xff) {
+	case SQLITE_IOERR:
+	case SQLITE_FULL:
+	case SQLITE_CANTOPEN:
+	case SQLITE_READONLY:
+	case SQLITE_CORRUPT:
+	case SQLITE_NOTADB:
+		return true;
+	}
+	return false;
+}
+
+static void sqlite_log(void *ctx, int code, const char *text)
+{
+	(void)ctx;
+	if (!is_storage_code(code))
+		return;
+	/* One failure logs the system call first, then the statement it broke. The first says more. */
+	if (g_sqlite_log_code == code && g_sqlite_log[0])
+		return;
+	g_sqlite_log_code = code;
+	snprintf(g_sqlite_log, sizeof(g_sqlite_log), "%s", text);
+	sr_error("store: SQLite error %d: %s", code, text);
+}
+
+static void sqlite_setup(void)
+{
+	sqlite3_config(SQLITE_CONFIG_LOG, sqlite_log, NULL); /* refused, harmlessly, if SQLite is already in use */
+}
+
 static store_status_t db_fail(sqlite3 *db, const char *what)
 {
-	int rc = sqlite3_errcode(db);
-	set_err("%s: %s", what, sqlite3_errmsg(db));
+	int rc = sqlite3_errcode(db), ext = sqlite3_extended_errcode(db);
+	if (is_storage_code(rc) && g_sqlite_log_code == ext && g_sqlite_log[0])
+		set_err("%s: %s (SQLite error %d: %s)", what, sqlite3_errmsg(db), ext, g_sqlite_log);
+	else if (is_storage_code(rc))
+		set_err("%s: %s (SQLite error %d; the system said: %s)", what, sqlite3_errmsg(db), ext,
+			sqlite3_system_errno(db) ? strerror(sqlite3_system_errno(db)) : "nothing");
+	else
+		set_err("%s: %s", what, sqlite3_errmsg(db));
+	g_sqlite_log_code = 0;
+	g_sqlite_log[0] = '\0';
 	return (rc == SQLITE_BUSY || rc == SQLITE_LOCKED) ? STORE_ERR_BUSY : STORE_ERR_IO;
 }
 
@@ -491,6 +540,8 @@ static const char *const g_schema =
 
 static store_status_t db_open(const char *root, sqlite3 **out)
 {
+	static pthread_once_t once = PTHREAD_ONCE_INIT;
+	pthread_once(&once, sqlite_setup);
 	char path[600];
 	snprintf(path, sizeof(path), "%s/store.db", root);
 	sqlite3 *db = NULL;
@@ -973,6 +1024,7 @@ static store_status_t collection_ensure(sqlite3 *db, int64_t device_id, store_ki
 
 static store_status_t txn_begin(sqlite3 *db)
 {
+	g_sqlite_log_code = 0; /* what an earlier, unreported failure left behind */
 	return db_run(db, "BEGIN IMMEDIATE", "");
 }
 

@@ -1,0 +1,9 @@
+prefix=@CMAKE_INSTALL_PREFIX@
+libdir=@CMAKE_INSTALL_FULL_LIBDIR@
+includedir=@CMAKE_INSTALL_FULL_INCLUDEDIR@
+
+Name: syncd-client
+Description: C client library for Syncd's public API
+Version: @PROJECT_VERSION@
+Libs: -L${libdir} -lsyncd-client
+Cflags: -I${includedir}

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 # Fails if any source under rra/ (except rra/tools, the orchestrating CLI)
 # includes a RAPI header. The RRA protocol library must stay usable without a
 # RAPI session: device activation reaches it only as a callback.

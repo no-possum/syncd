@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /* The property-stream parser: agreement with librra's writer, and refusal of
  * every malformed input without reading out of bounds. */
 #include "../pim_record.h"

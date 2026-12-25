@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * Appointment -> VEVENT. Records are SYNTHETIC (librra's property table, made
  * up content); recurrence blobs are the ones librra's own writer produced

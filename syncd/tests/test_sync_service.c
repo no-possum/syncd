@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * The sync service and the CLI-over-API method inside a real API runtime:
  * a store and api.sock in /tmp, a READY session published in the session

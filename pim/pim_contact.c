@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * pim_contact.c — Contact record -> vCard 3.0 (RFC 2426).
  *

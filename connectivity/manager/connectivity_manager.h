@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * connectivity_manager.h — the owner of provider selection and of every
  * device link's lifecycle (networking guide §3.1, §6, Phase 3).

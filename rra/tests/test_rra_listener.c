@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /* The host-side listener: bind, deadlines, peer validation, channel order, cleanup.
  * Loopback port 19920. */
 #include "fake_device.h"

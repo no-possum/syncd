@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /* The XML reader and the text buffer: what DAV clients send, and what a hostile client might. */
 #include "../dav_xml.h"
 

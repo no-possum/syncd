@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * syncd_control_socket.h — single source of truth for syncd's control
  * socket path, shared between syncd (the listener) and the udev notify

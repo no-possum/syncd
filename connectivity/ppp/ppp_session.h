@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * ppp_session.h — the transport-agnostic PPP process manager.
  *

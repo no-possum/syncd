@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /* The provisional canonical store: stable UIDs, atomic replace, idempotent put. */
 #ifndef _DEFAULT_SOURCE
 #define _DEFAULT_SOURCE

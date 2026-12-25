@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 #include "rra_transaction.h"
 
 #include <string.h>

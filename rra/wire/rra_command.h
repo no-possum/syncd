@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * rra_command.h — the RRA command channel: framing, the host commands the
  * library may send, and the gate every one of them passes through.
@@ -12,7 +13,7 @@
  *     0x70 sub 3       subscription / ignore list (librra rrac_send_70_3)
  *     0x67             request objects            (librra rrac_send_67)
  *
- * WRITE MESSAGES (RRA write milestone, docs/RRA_WRITE_DESIGN.md). Four more
+ * WRITE MESSAGES (RRA write milestone, docs/design/RRA_WRITE_DESIGN.md). Four more
  * messages have encoders. The gate lets one through ONLY when it is
  * byte-for-byte the shape librra sends AND the session's write policy
  * (rra_session.h, everything off by default) allows its class:

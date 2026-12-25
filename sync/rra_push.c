@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 #include "rra_push.h"
 
 #include <string.h>

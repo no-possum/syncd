@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * fake_device.h — a scripted stand-in for the device end of an RRA session,
  * shared by the rra tests. Header-only (static functions), test code only.

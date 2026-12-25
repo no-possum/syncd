@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /* The three device-mutating operations and the one-object read-back, against
  * the stateful fake device (fake_write_device.h: its answers are what librra
  * expects, not hardware captures). */

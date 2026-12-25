@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * network_config.c — defaults, key/value setter and the TOML-subset loader
  * for the [network...] configuration sections (see network_manager.h).

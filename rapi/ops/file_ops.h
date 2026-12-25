@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * file_ops.h — Milestone 1 ("RAPI filesystem vocabulary") per API_ROADMAP.md
  * §1-2: the verbs needed for a read-only mount (getattr/readdir/open/

@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * rra_transaction.h — one whole read-only RRA transaction, start to finish,
  * with the device activation left to the caller (brief section 6.3):

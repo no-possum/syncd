@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * secure.h — zero secrets in a way the optimizer can't delete.
  *

@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * registry_ops.c — see registry_ops.h for the contract and the departures
  * from the original registry.c. Every wire shape here is from that file

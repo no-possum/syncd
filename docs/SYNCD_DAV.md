@@ -2,9 +2,9 @@
 
 Syncd can serve what it synchronises from a device to any standard calendar or
 contacts application: Thunderbird, DAVx5 on Android, Apple Calendar and
-Contacts, Evolution, vdirsyncer and others. It is a front end over the
-canonical store (design document section 8.3), built into the `syncd` daemon.
-It is **off by default**.
+Contacts, Evolution, vdirsyncer and others. It is built into the `syncd`
+daemon and serves the store on the host, so it works while the device is away. It is **off by default**.
+How it works inside: [architecture/DAV.md](architecture/DAV.md).
 
 For each device the store knows, it offers three collections:
 
@@ -19,15 +19,19 @@ that datastore. Before any sync a client can log in and simply finds nothing.
 
 ## Status
 
-Built and tested on a PC only. **Not yet run on the Pi, and not yet tried with
-Thunderbird, DAVx5, Apple or Evolution.** See "What is verified" at the end.
+Running inside the daemon on a Raspberry Pi with a real Jornada since
+2026-12-22: an event and a task were created over CalDAV, pushed to the device,
+edited there and read back, with curl. On 2026-12-24 Thunderbird on another
+machine worked with appointments and tasks over CalDAV. **Not yet tried with
+DAVx5, Apple or Evolution, and no contacts application has been run against the
+real device.** See "What is verified" at the end.
 
 ## Turning it on
 
 1. Create a user (the file holds salted password hashes only, mode 0600):
 
        sudo mkdir -p /etc/syncd
-       sudo syncd-dav-passwd add nana
+       sudo syncd-dav-passwd add alice
 
 2. In `/etc/syncd/syncd.conf`:
 
@@ -36,22 +40,11 @@ Thunderbird, DAVx5, Apple or Evolution.** See "What is verified" at the end.
 
 3. Restart `syncd`. It logs `dav: CalDAV/CardDAV on http://127.0.0.1:8008/dav/`.
 
-4. Check from the Pi itself:
+4. Check from the host itself:
 
-       curl -u nana -X PROPFIND -H 'Depth: 1' http://127.0.0.1:8008/dav/devices/
+       curl -u alice -X PROPFIND -H 'Depth: 1' http://127.0.0.1:8008/dav/devices/
 
-All settings (`syncd.conf.example` has the same list):
-
-| Key | Default | Meaning |
-|---|---|---|
-| `enabled` | `false` | serve DAV |
-| `bind` | `"127.0.0.1"` | address to listen on; `"0.0.0.0"` or a LAN address serves other machines |
-| `port` | `8008` | |
-| `base_path` | `"/dav"` | where the service lives; `"/"` puts it at the top |
-| `auth` | `"basic"` | `"basic"` = user list; `"none"` = no login, accepted only with a loopback bind |
-| `users_file` | `"/etc/syncd/dav-users"` | |
-| `realm` | `"Syncd"` | name in the client's password prompt |
-| `read_only` | `false` | `true` = nobody can change anything over DAV |
+Every setting is in [CONFIGURATION.md](CONFIGURATION.md), section `[services.dav]`.
 
 An unknown key in `[services.dav]` is an error and DAV does not start, so a
 typo cannot leave the server more open than intended. DAV needs `[api]
@@ -95,14 +88,25 @@ the device name percent-encoded (for example `Jornada%20720`).
   the client fetches what is new at its next refresh.
 - **Client to device.** A PUT or DELETE is written to the store at once, with
   origin `dav` and the user's name, and is "pending for the device". The sync
-  engine sends it to the device at the next sync. Until then the device does
-  not have it. API clients get a `store.changed` event for it.
+  engine sends it to the device at the next sync, **but only if `[sync]` allows
+  it**: `push = true` and `push_pim = true` for new and changed contacts,
+  events and tasks, plus `push_deletes = true` for deletions. With those off
+  (the default) the server still accepts the change, it stays pending, and the
+  sync output says "sending to the device is off". Until it is sent the device
+  does not have it. API clients get a `store.changed` event for it.
 - **Both changed.** The `[store] conflict` policy decides, as for API writes.
 
 The server stores what a client sends byte for byte and never rewrites it.
-When the device later changes the same item, the PIM decoder regenerates the
-text from the device record, so properties the device cannot hold are lost at
-that point. That is the codec's job, not this server's.
+When the device later changes the same item, the
+text is regenerated from the device record, so properties the device cannot hold
+are lost at that point.
+
+**UIDs.** A calendar object (event or task) must carry a UID: a PUT without one
+is refused with 403 `valid-calendar-object-resource` (RFC 4791 4.1) and nothing
+is stored. The server does not check that two differently named resources have
+different UIDs. The UID inside the text is kept when the device edits the item
+later, even if it differs from the resource name, so a client keeps recognising
+its own object.
 
 ## Serving the network
 
@@ -138,7 +142,7 @@ With Caddy, for example:
 
 ## Limits to know about
 
-- **No TLS** in Syncd itself (design decision 5: reverse proxy).
+- **No TLS** in Syncd itself; see "Serving the network" above.
 - **Collections are fixed**: one calendar, one task list and one address book
   per device. `MKCALENDAR`, `MKCOL`, `MOVE`, `COPY` and collection `DELETE`
   are refused. Names and colours cannot be changed on the server (clients keep
@@ -173,43 +177,12 @@ With Caddy, for example:
 - At most 32 connections at a time, 8 MiB per request, 1 MiB per item, 60 s
   idle timeout.
 
-## Differences from the design document (section 8.3)
-
-- Devices live under `/dav/devices/<device>/` and users under
-  `/dav/principals/<user>/` (the design had `/dav/<device>/`), so a device
-  name can never collide with a fixed path.
-- User management is a separate tool, `syncd-dav-passwd`, not `syncd dav user
-  add`, so the CLI's move onto the API is not disturbed. It can be folded in
-  later.
-- The server calls the store directly and reports changes to the API core
-  with `syncd_api_notify_store_changed`. The API core today is a JSON-RPC
-  dispatcher with no in-process C call per operation; when it gains one, the
-  two store calls here are the only places to switch.
-- Time-range queries read each object instead of using the store's date index
-  (see the limits above for why).
-
-## Source layout
-
-    dav/dav_xml.{h,c}      XML reader for request bodies, text buffer
-    dav/dav_http.{h,c}     HTTP/1.1 listener, thread per connection
-    dav/dav_auth.{h,c}     PBKDF2-SHA256 passwords, user file, Basic auth
-    dav/dav_ical.{h,c}     iCalendar/vCard reader for validation and filters (not a codec)
-    dav/dav_config.{h,c}   [services.dav]
-    dav/dav_server.{h,c}   resources, properties, methods, reports
-    dav/dav_runtime.{h,c}  what syncd/main.c calls
-    dav/tools/             syncd-dav-passwd, syncd-dav-serve (test tool)
-    dav/tests/             five ctest suites; clients/ has the real-client scripts
-
-No new dependency: HTTP, XML and PBKDF2 are in-tree, on the SHA-256 the tree
-already has. A ctest guard (`dav_decoupled`) keeps `dav/` free of RRA, RAPI,
-codec and API includes.
-
 ## Trying it without a device
 
-    syncd-dav-serve --store /tmp/davtest --port 8008 --no-auth --seed "Test PDA"
+    ./build/syncd-dav-serve --store /tmp/davtest --port 8008 --no-auth --seed "Test PDA"
 
 runs the same server on a scratch store with empty collections for a device
-called "Test PDA". Use a scratch directory, never `/var/lib/syncd` while
+called "Test PDA". The program is in the build directory; it is not installed. Use a scratch directory, never `/var/lib/syncd` while
 `syncd` runs.
 
 ## What is verified
@@ -221,6 +194,10 @@ called "Test PDA". Use a scratch directory, never `/var/lib/syncd` while
 | vdirsyncer: discovery and two-way sync of calendar, tasks and contacts | pass (`dav/tests/clients/run_vdirsyncer.sh`) |
 | curl | pass |
 | Requests shaped like DAVx5, Thunderbird, Apple and Evolution (25 cases) | answered as expected, but the requests were written from those clients' known behaviour, **not captured from them** |
-| The real DAVx5, Thunderbird, Apple Calendar/Contacts, Evolution | **not tried** |
-| Build and run on the Pi 5 (arm64, Trixie) | **not tried** |
-| Inside the daemon with a real device's data | **not tried** |
+| Thunderbird (CalDAV), real device | appointments and tasks reported working, 2026-12-24 |
+| DAVx5, Apple Calendar/Contacts, Evolution; Thunderbird over CardDAV | **not tried** |
+| Build and run on the Raspberry Pi | pass: the daemon runs as a systemd service, CalDAV on port 8008 |
+| Inside the daemon with a real device's data | pass with curl, 2026-12-22 (`syncd-dav-roundtrip.sh`, 22 checks): an event and a task created over CalDAV reached the Jornada, an edit made there came back, UIDs unchanged |
+| The same script against the 1.0.0 build | reported working by the tester, 2026-12-24; no output kept |
+| An appointment delete sent to the device | confirmed by the device, 2026-12-24. The record does not say where the item was deleted |
+| Contacts over CardDAV into the device | **no run on record** |

@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 #define _DEFAULT_SOURCE
 #include "../auth/password_codec.h"
 #include "../../support/byteorder.h"

@@ -1,6 +1,7 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * invoke_ops.c — see invoke_ops.h for the host API contract and
- * docs/RAPI_INVOKE_DEVELOPER_GUIDE.md for the protocol behavior.
+ * docs/architecture/RAPI.md for the protocol behavior.
  *
  * Reference: invoke.c's CeRapiInvokeCommon/CeRapiInvokeBuffers/
  * CeRapiInvokeStream and irapistream.c. Deliberate departures, all

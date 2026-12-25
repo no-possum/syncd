@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * dav_runtime.h -- what syncd/main.c calls to bring the embedded CalDAV /
  * CardDAV server up and down. It reads [services.dav] from syncd.conf and

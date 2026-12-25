@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * rapi_session.h — the port-990 RAPI session: connect, optional password
  * check, then the begin-command/call pattern every individual RAPI verb
@@ -72,6 +73,11 @@ rapi_session_open_result_t rapi_session_open(const char *device_ip, const char *
  * legitimately need a different port. */
 rapi_session_open_result_t rapi_session_open_at(const char *device_ip, uint16_t port, const char *password,
 	uint8_t key, rapi_session_t **out_session);
+
+/* Makes rapi_session_open() use `port` from now on (0 = RAPI_PORT again), for the
+ * whole process. For `syncd rapi --rapi-port N`, which runs tool code that
+ * calls rapi_session_open(). Not thread-safe: call it before opening sessions. */
+void rapi_session_set_default_port(uint16_t port);
 
 void rapi_session_close(rapi_session_t *session);
 

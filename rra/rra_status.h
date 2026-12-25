@@ -1,6 +1,7 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * rra_status.h — status codes shared by every module of the native RRA
- * (Remote Replication Agent) subsystem. See docs/RRA_M1_DESIGN.md.
+ * (Remote Replication Agent) subsystem. See docs/design/RRA_M1_DESIGN.md.
  *
  * The RRA library (CMake target `rra`) is deliberately independent of RAPI:
  * nothing under rra/ may include a rapi/ header. The one place the two meet

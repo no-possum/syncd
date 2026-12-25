@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * syncd-serial-connect — pppd's "connect" program for a CE3/HPC2000-class
  * device's serial link.

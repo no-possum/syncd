@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * rra_data.h — the RRA data channel: receiving objects, and (only when the
  * session's write policy allows puts) sending one.

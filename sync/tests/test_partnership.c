@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * test_partnership.c — the partnership logic against an in-memory registry
  * (the backend vtable), including the write order, the "never overwrite

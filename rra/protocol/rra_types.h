@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * rra_types.h — datastore ("object type") discovery.
  *

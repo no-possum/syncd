@@ -1,7 +1,8 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * rra-pull — one complete READ-ONLY RRA replication transaction against a
- * connected device (RRA milestone 1; see docs/RRA_M1_DESIGN.md and
- * docs/RRA_M1_HARDWARE_CHECKLIST.md).
+ * connected device (RRA milestone 1; see docs/design/RRA_M1_DESIGN.md and
+ * docs/hardware-tests/RRA_M1_HARDWARE_CHECKLIST.md).
  *
  * What it does, in order:
  *   1. opens a RAPI session to <device_ip> (port 990), like the other rapi-* tools
@@ -46,7 +47,7 @@
  *                        vCard / iCalendar and write them to the (provisional)
  *                        canonical store under DIR. Needs the capture store.
  *                        The decoders are NOT yet verified against a device;
- *                        see docs/RRA_PIM_READ.md. Re-run offline any time
+ *                        see docs/design/RRA_PIM_READ.md. Re-run offline any time
  *                        with rra-pim-decode.
  *   --list               list every reported object id in the report
  *   --strict-chunks      treat chunk pad-bit mismatches as errors
@@ -67,6 +68,7 @@
 #include "../replication/rra_report.h"
 #include "../store/rra_store.h"
 #include "../wire/rra_io.h"
+#include "../../support/version_flag.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -224,6 +226,8 @@ static void describe_file_object(const uint8_t *p, size_t len)
 
 int main(int argc, char **argv)
 {
+	if (version_flag(argc, argv, "rra-pull"))
+		return 0;
 	tool_creds_t creds;
 	tool_creds_init(&creds);
 
@@ -436,7 +440,7 @@ int main(int argc, char **argv)
 					describe_file_object(payload, plen);
 				pim_kind_t pkind;
 				if (vs == RRA_OK && (describe || canon_dir) && pim_kind_from_datastore(ds, &pkind)) {
-					/* UNVERIFIED decoders: see docs/RRA_PIM_READ.md */
+					/* UNVERIFIED decoders: see docs/design/RRA_PIM_READ.md */
 					pim_ingest_result_t pres;
 					pim_decoded_t pdec;
 					snprintf(e.datastore, sizeof(e.datastore), "%.*s", (int)sizeof(e.datastore) - 1, ds);

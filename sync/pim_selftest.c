@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /* pim_selftest.c — see pim_selftest.h. */
 #ifndef _DEFAULT_SOURCE
 #define _DEFAULT_SOURCE

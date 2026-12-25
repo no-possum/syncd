@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * sync_codec.h -- the one seam between the sync engine and the codecs.
  *
@@ -11,10 +12,10 @@
  * Kinds:
  *   files      rra/replication/rra_file_object (both directions; the layout is
  *              hardware-verified for reads and for host-written files)
- *   contacts   pim_decode (pim/). ENCODE IS NOT IMPLEMENTED: it answers
- *   calendar   SYNC_CODEC_UNSUPPORTED, the engine leaves the item pending and
- *   tasks      reports it as "no encoder". The PIM thread owns the encoders;
- *              they plug into the switch in sync_codec_encode().
+ *   contacts   pim_decode and pim_encode (pim/). Encoding is behind
+ *   calendar   allow_pim_encode; when it is off, or the text needs something
+ *   tasks      the encoder does not write (a changed recurrence rule), the answer
+ *              is SYNC_CODEC_UNSUPPORTED and the engine leaves the item pending.
  *   other      raw only, no decoded form, never sent
  *
  * Pure functions: no device I/O, no store access.
@@ -44,7 +45,7 @@ typedef struct {
 	                          default, also with NULL options) = SYNC_CODEC_UNSUPPORTED, the item
 	                          stays pending. The three encoders passed `rra-write pim-selftest` on a
 	                          Jornada 720 (2026-12-20); pushing stays an explicit opt-in:
-	                          docs/PIM_WRITE.md. */
+	                          docs/architecture/PIM.md. */
 } sync_codec_options_t;
 
 /* The UID property of a stored iCalendar (first VEVENT/VTODO) or vCard body, copied unescaped into

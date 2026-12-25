@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /* api_core.c -- see api_core.h. */
 #ifndef _DEFAULT_SOURCE
 #define _DEFAULT_SOURCE
@@ -51,7 +52,7 @@ struct syncd_api {
 		void *ctx;
 	} ext[SYNCD_API_MAX_EXT_METHODS];
 	int ext_count;
-	char ext_caps[8][32];
+	char ext_caps[SYNCD_API_MAX_EXT_CAPABILITIES][32];
 	int ext_cap_count;
 };
 
@@ -381,7 +382,8 @@ static void write_collection(sjson_out_t *o, const store_collection_info_t *ci)
 static const method_t g_methods[];
 static const char *const g_topics[] = {"device.connected", "device.disconnected", "device.state",
 	"device.password_needed", "store.changed", "prefs.changed", "events.overflow", "sync.started", "sync.progress",
-	"sync.finished", NULL};
+	"sync.finished", "session.started", "session.changed", "session.stopped", "network.changed", "operation.started",
+	"operation.progress", "operation.finished", NULL};
 
 static void write_capabilities(sjson_out_t *o, const syncd_api_t *api)
 {
@@ -598,25 +600,28 @@ static void m_device_list(call_t *c)
 	free(names);
 }
 
-static void m_device_get(call_t *c)
+bool syncd_api_write_device(syncd_api_t *api, const char *device, sjson_out_t *out)
 {
-	const char *device = param_string(c, "device", true);
-	if (!device)
-		return;
 	session_entry_t sessions[SESSION_DIRECTORY_MAX];
 	int live = session_directory_snapshot(sessions, SESSION_DIRECTORY_MAX);
 	device_profile_t p;
-	if (!device_registry_load(c->api->profile_dir, device, &p)) {
+	if (!device_registry_load(api->profile_dir, device, &p)) {
 		const session_entry_t *s = find_session(sessions, live, device);
-		if (!s) {
-			fail(c, JSONRPC_APP_ERROR, "not_found", "no device named '%s'", device);
-			return;
-		}
+		if (!s)
+			return false;
 		memset(&p, 0, sizeof(p));
 		snprintf(p.name, sizeof(p.name), "%s", s->device_name);
 		snprintf(p.model_name, sizeof(p.model_name), "%s", s->model_name);
 	}
-	write_device(c->out, &p, find_session(sessions, live, p.name));
+	write_device(out, &p, find_session(sessions, live, p.name));
+	return true;
+}
+
+static void m_device_get(call_t *c)
+{
+	const char *device = param_string(c, "device", true);
+	if (device && !syncd_api_write_device(c->api, device, c->out))
+		fail(c, JSONRPC_APP_ERROR, "not_found", "no device named '%s'", device);
 }
 
 static void m_device_password_provide(call_t *c)
@@ -1348,6 +1353,20 @@ static char *error_response(const sjson_value_t *id, int code, const char *name,
 	return copy;
 }
 
+/* the caller whose registered method is running on this thread */
+static _Thread_local const api_conn_t *t_caller;
+
+bool syncd_api_current_caller(syncd_api_caller_t *out)
+{
+	if (!t_caller)
+		return false;
+	out->uid = t_caller->uid;
+	out->pid = t_caller->pid;
+	out->role = t_caller->role;
+	snprintf(out->client, sizeof(out->client), "%s", t_caller->client);
+	return true;
+}
+
 char *syncd_api_handle(syncd_api_t *api, api_conn_t *conn, const char *text, size_t length)
 {
 	char perr[96];
@@ -1412,7 +1431,10 @@ char *syncd_api_handle(syncd_api_t *api, api_conn_t *conn, const char *text, siz
 		if (ext_fn) {
 			syncd_api_error_t xe;
 			memset(&xe, 0, sizeof(xe));
-			if (!ext_fn(ext_ctx, params && params->type == SJSON_OBJECT ? params : NULL, conn->role, &result, &xe))
+			t_caller = conn;
+			bool ok = ext_fn(ext_ctx, params && params->type == SJSON_OBJECT ? params : NULL, conn->role, &result, &xe);
+			t_caller = NULL;
+			if (!ok)
 				fail(&call, xe.code ? xe.code : JSONRPC_APP_ERROR, "ext", "%s", xe.message[0] ? xe.message : "failed");
 			if (call.err_code) {
 				snprintf(call.err_name_buf, sizeof(call.err_name_buf), "%s", xe.name[0] ? xe.name : "error");
@@ -1500,7 +1522,7 @@ void syncd_api_add_capability(syncd_api_t *api, const char *capability)
 	if (!api || !capability)
 		return;
 	pthread_mutex_lock(&api->lock);
-	if (api->ext_cap_count < 8)
+	if (api->ext_cap_count < SYNCD_API_MAX_EXT_CAPABILITIES)
 		snprintf(api->ext_caps[api->ext_cap_count++], sizeof(api->ext_caps[0]), "%s", capability);
 	pthread_mutex_unlock(&api->lock);
 }

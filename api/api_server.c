@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /* api_server.c -- see api_server.h. */
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE /* struct ucred, getgrouplist */

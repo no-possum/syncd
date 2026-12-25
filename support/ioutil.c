@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 #include "ioutil.h"
 #include "log.h"
 

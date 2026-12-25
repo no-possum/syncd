@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * partnership.h — device partnerships, the way the desktop side of
  * ActiveSync 3.x managed them for a Windows CE 3.0 (RAPI1) device.
@@ -17,9 +18,12 @@
  *   [SRC]  Types, the two-slot limit, "PId 0 = empty" and the create/clear
  *          sequences are from librra 0.14 lib/matchmaker.c (the pre-WM5
  *          implementation); sync-engine's pshipmgr.py reads the same keys.
+ *   [HW]   2026-12-18, Jornada 720: PCur and P1 read correctly (id matched the
+ *          partner id the device reports over DCCM and RRA). A value that is
+ *          missing (PId in a never-used P2) is reported by the device as
+ *          status 87 (ERROR_INVALID_PARAMETER), not 2; see partnership.c.
  *   [UNVERIFIED on hardware] everything this module WRITES, and what the
- *          device's ActiveSync UI shows afterwards. Reads were not run on the
- *          Jornada by this thread either.
+ *          device's ActiveSync UI shows afterwards.
  *
  * Destructive behaviour: clearing a slot follows librra — PId := 0 and
  * PName := "" — and never deletes a key or value (registry_ops.h's delete
@@ -137,6 +141,7 @@ void partnership_default_host_name(char *out, size_t out_size);
 typedef struct {
 	rapi_session_t *session;
 	char error[200];
+	int missing_reported_as_87; /* value queries the device answered with status 87, read as "no such value" */
 } partnership_rapi_ctx_t;
 void partnership_rapi_backend(rapi_session_t *session, partnership_rapi_ctx_t *storage, partnership_backend_t *out);
 

@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /* device_ops.c -- see device_ops.h. */
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE /* pipe2 */

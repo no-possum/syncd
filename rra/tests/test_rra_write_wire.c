@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /* Write-path wire layer: the four write encoders and the data-channel sender
  * against librra's own bytes, and the policy-aware gate.
  *

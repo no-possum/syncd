@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * librra_golden.inc — bytes produced by librra-0.14's OWN writers, not by a
  * device and not by this project's code: lib/dbstream.c
@@ -12,7 +13,7 @@
  *
  * They prove that the pim parsers agree with librra's idea of the layout.
  * They prove NOTHING about what a Jornada 720 sends: see
- * docs/checklists/RRA_PIM_HARDWARE_CHECKLIST.md.
+ * docs/hardware-tests/RRA_PIM_HARDWARE_CHECKLIST.md.
  */
 static const uint8_t librra_dbstream_all_types[73] = {
 	0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0x00, 0x01, 0x01, 0xfe, 0xff, 0x03, 0x00,

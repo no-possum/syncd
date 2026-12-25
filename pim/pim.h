@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * pim.h — entry point of the PIM decoders: one RRA object payload in, one
  * vCard 3.0 (Contact) or iCalendar 2.0 (Appointment -> VEVENT, Task -> VTODO)
@@ -96,7 +97,7 @@ void pim_decoded_free(pim_decoded_t *out);
 
 /* ---------------- text -> device record ----------------
  * The inverse of pim_decode, for writing an edited item back to the device.
- * NOT VERIFIED AGAINST A DEVICE: see the header of pim_encode.c. */
+ * What a Jornada 720 has confirmed is listed in docs/architecture/PIM.md. */
 typedef struct {
 	const pim_tz_t *tz;                  /* the device's time zone, or NULL when unknown */
 	pim_start_clock_t timed_start_clock; /* must be what the decoder is using; 0 = UTC */

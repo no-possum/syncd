@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /* sync/rra_pull: the RAPI-backed activation. A fake RAPI server (port 19922)
  * answers CeStartReplication (opcode 0x38); on success it makes the fake RRA
  * device dial the RRA listener (port 19923), the way repllog.exe would. */

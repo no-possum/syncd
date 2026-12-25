@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * control_server.h — the QUERY half of syncd's control socket.
  *

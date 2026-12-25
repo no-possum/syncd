@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 #define _DEFAULT_SOURCE /* must precede any system header — see support/byteorder.h */
 #include "rapi_buffer.h"
 #include "../../support/byteorder.h"

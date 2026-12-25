@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /* sync_engine.c -- see sync_engine.h. */
 #ifndef _DEFAULT_SOURCE
 #define _DEFAULT_SOURCE

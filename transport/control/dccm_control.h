@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * dccm_control.h — the port-5679 "control connection" to a CE3/HPC2000-class
  * legacy-serial device (architecture doc §2.3/§4 transport/, informed by

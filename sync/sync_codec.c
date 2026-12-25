@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /* sync_codec.c -- see sync_codec.h. */
 #include "sync_codec.h"
 
@@ -170,7 +171,7 @@ sync_codec_status_t sync_codec_encode(store_kind_t kind, const store_item_info_t
 	case STORE_KIND_TASKS: {
 		/* vCard / VEVENT / VTODO -> property stream, as an edit of `previous`
 		 * (pim_encode changes only the fields the text changes). UNVERIFIED on
-		 * hardware: docs/PIM_WRITE.md. */
+		 * hardware: docs/architecture/PIM.md. */
 		if (!options || !options->allow_pim_encode) {
 			if (why)
 				snprintf(why, why_size, "sending %s to the device is off ([sync] push_pim)", store_kind_str(kind));

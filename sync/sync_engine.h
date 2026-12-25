@@ -1,6 +1,7 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * sync_engine.h -- one replication run for one device: RRA on one side, the
- * canonical store on the other (docs/SYNC_ENGINE.md).
+ * canonical store on the other (docs/architecture/SYNC_ENGINE.md).
  *
  *   1. read    RRA discovery, subscription and id lists for the enabled streams
  *              (rra_read.h). Only objects the device reports as changed, and
@@ -95,7 +96,7 @@ typedef struct {
 typedef struct {
 	rra_status_t status;          /* RRA_OK when the session completed (individual objects may still have failed) */
 	char result[12];              /* "ok", "partial" or "failed": what was recorded in the store's run log */
-	char error[240];              /* why, when not "ok" */
+	char error[600];              /* why, when not "ok" */
 	rra_tx_stage_t tx_stage;      /* where the RRA transaction stopped */
 	bool have_partner;
 	uint32_t partner_id;          /* the replica the store used */

@@ -1,5 +1,6 @@
+/* SPDX-License-Identifier: MIT */
 /*
- * syncd_store.h -- the canonical store (docs/SYNCD_API_AND_STORE_DESIGN.md, section 4).
+ * syncd_store.h -- the canonical store (docs/design/SYNCD_API_AND_STORE_DESIGN.md, section 4).
  *
  * One place on the host that holds every replicated object, per device and per
  * collection, in two forms:

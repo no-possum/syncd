@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * rra_notify.h — 0x69 notifications and the object-id inventory built from them.
  *
@@ -13,7 +14,7 @@
  *
  * Whether the id lists that follow a subscription are a COMPLETE inventory of
  * the datastore is a strong inference (librra and sync-engine both rely on it),
- * not a verified fact. See docs/RRA_M1_DESIGN.md section 4.5. Nothing here
+ * not a verified fact. See docs/design/RRA_M1_DESIGN.md section 4.5. Nothing here
  * assumes it: the inventory is "what the device reported".
  */
 #ifndef SYNCD_RRA_NOTIFY_H

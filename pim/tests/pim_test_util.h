@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /* Shared by the decoder tests: decode a built record and compare exact text. */
 #ifndef SYNCD_PIM_TEST_UTIL_H
 #define SYNCD_PIM_TEST_UTIL_H

@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * pim_recurrence.h — the recurrence pattern blob of an appointment (property
  * 0x4015) and its translation to an iCalendar RRULE.

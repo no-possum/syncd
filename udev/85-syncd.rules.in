@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 # Syncd — udev rule for CE3/HPC2000-class serial devices (the
 # kernel's ipaq USB-serial driver). Ported from the original SynCE
 # project's 85-synce.rules.in; matches by DRIVER, not USB vendor/product ID
