@@ -81,4 +81,4 @@ Stop the daemon on the old host, make a backup as above (store, profiles, `/etc/
 host, restore the three into place, and run `syncd-store check` before starting. The device
 remembers which computer it syncs with ([architecture/PARTNERSHIPS.md](architecture/PARTNERSHIPS.md), "Partnerships"): a new host
 can synchronise without changing that.
-Making the new host the device's named partner needs `syncd partnership create`, which has not been run on a device yet.
+Making the new host the device's named partner needs `syncd partnership create`.
