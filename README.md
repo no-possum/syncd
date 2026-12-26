@@ -1,5 +1,5 @@
 # Syncd
-[!Syncd forwarding CalDAV events from the Jornada 728 to Thunderbird](~/wips/synce-revisited/docs/imgs/jornadasink.jpg)
+![Syncd forwarding CalDAV events from the Jornada 728 to Thunderbird](docs/imgs/jornadasink.jpg)
 
 ## The Shoulders of Giants
 It's so very important to preface (especially nowadays with all these robots running around) that **none of this code was built from scratch**. Had it not been for the hard work of the [SynCE Project](https://sourceforge.net/projects/synce/) and their efforts to understand how these devices talk, we wouldn't get to preserve, what I feel to be, a very interesting chapter in our technological history. 
@@ -19,7 +19,7 @@ In short, here's some of the base level things that you can achieve with 'Syncd'
 * **Offers an API** on a local socket with a native C client library
 * **Serves** your calendar, tasks and contacts over CalDAV and CardDAV
 
-[!The Jornada connected to 'TheOldNet.com' over the PPP-NAT connection](~/wips/synce-revisited/docs/imgs/PPPNAT-ONLINE.jpeg)
+![The Jornada connected to 'TheOldNet.com' over the PPP-NAT connection](docs/imgs/PPPNAT-ONLINE.jpeg)
 
 ```mermaid
 
