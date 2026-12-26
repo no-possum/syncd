@@ -91,8 +91,10 @@ behind each line, with its date, is in [hardware-tests/HARDWARE_MATRIX.md](hardw
 
 **The service**
 
-* A service has no logged-in user, so the device's files appear under `/run/media/root/` unless the daemon is
-  started with `--mount-user NAME`. This is a command-line option only, not a configuration key.
+* The device's files are mounted for the person active on the local seat, or the only member of the `syncd` group.
+  With neither (a shared headless machine) they appear under `/run/media/root/`; start the daemon with
+  `--mount-user NAME`. This is a command-line option only, not a configuration key.
+* The user is chosen when the device attaches. After switching desktop users, re-cradle the device.
 * The daemon runs as root and so do the programs it starts.
 * The DCCM call-back port (TCP 5679) listens on all addresses; it accepts only the device and closes anything else.
 

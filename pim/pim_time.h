@@ -75,6 +75,10 @@ int pim_tz_offset_at_utc(const pim_tz_t *tz, int64_t utc_seconds);
  * the daylight reading; one that does not exist (spring) to the standard one. */
 int64_t pim_tz_local_to_utc(const pim_tz_t *tz, int64_t local_seconds);
 
+/* Wall time in a named zone ("America/Chicago") -> UTC, using the host's zone
+ * database. False when the host does not know the name. (pim_zone.c) */
+bool pim_zone_local_to_utc(const char *tzid, int64_t local_seconds, int64_t *utc_seconds);
+
 /* A TZID for this zone: "Syncd-Device/<standard name>" with unsafe characters replaced. */
 void pim_tz_id(const pim_tz_t *tz, char *out, size_t out_size);
 /* Appends a VTIMEZONE component describing the zone's CURRENT rule (CE keeps

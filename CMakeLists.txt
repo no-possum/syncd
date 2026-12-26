@@ -263,6 +263,7 @@ endif()
 # libfuse/FUSE3 itself. ---
 add_library(fuse_mount STATIC
     identity/fuse_mount.c
+    identity/mount_user.c
 )
 target_link_libraries(fuse_mount PUBLIC support)
 target_include_directories(fuse_mount PUBLIC identity)
@@ -300,6 +301,9 @@ if(SYNCD_BUILD_TESTS)
 add_executable(test_fuse_mount_creds identity/tests/test_fuse_mount_creds.c)
 target_link_libraries(test_fuse_mount_creds PRIVATE fuse_mount support)
 add_test(NAME fuse_mount_creds COMMAND test_fuse_mount_creds)
+add_executable(test_mount_user identity/tests/test_mount_user.c)
+target_link_libraries(test_mount_user PRIVATE fuse_mount support)
+add_test(NAME mount_user COMMAND test_mount_user)
 endif()
 
 # --- udev: attach/remove notifications for syncd's --daemon mode ---
@@ -818,6 +822,7 @@ endif()
 add_library(pim STATIC
     pim/pim_buf.c
     pim/pim_time.c
+    pim/pim_zone.c
     pim/pim_record.c
     pim/pim_recurrence.c
     pim/pim.c

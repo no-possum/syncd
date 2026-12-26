@@ -114,7 +114,7 @@ typedef struct {
 	bool fuse_mount_enabled;
 	bool fuse_read_write;
 	const char *rapi_fuse_path;
-	const char *mount_user;           /* mountpoint is /run/media/<mount_user>/syncd-<pseudo_guid> */
+	const char *mount_user;           /* /run/media/<mount_user>/syncd-<pseudo_guid>; NULL: chosen at attach */
 
 	/* Process-wide shutdown flag (may be NULL). */
 	const volatile sig_atomic_t *shutdown_requested;

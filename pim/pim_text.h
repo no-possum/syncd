@@ -20,6 +20,7 @@
 typedef struct {
 	char *name;    /* owned; upper case, group prefix removed, e.g. "TEL", "BEGIN" */
 	char *params;  /* owned; upper case, starts with ';' or is "", e.g. ";TYPE=WORK,VOICE" */
+	char *params_raw; /* owned; the same parameters as written (TZID names are case sensitive) */
 	char *value;   /* owned; as written (still escaped), unfolded */
 	int depth;     /* 0 = outside any component; BEGIN/END carry the depth of their content's parent + 1 */
 	bool used;     /* set by an encoder that consumed this line */

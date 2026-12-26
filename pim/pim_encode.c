@@ -844,7 +844,7 @@ static bool event_time(enc_t *e, const pim_text_t *t, const pim_line_t *l, bool 
 		return true;
 	}
 	const pim_tz_t *tz = e->opt->tz;
-	char *tzid = pim_param_value(l->params, "TZID");
+	char *tzid = pim_param_value(l->params_raw, "TZID");
 	if (tzid) {
 		char device_id[96] = "";
 		if (tz)
@@ -852,11 +852,13 @@ static bool event_time(enc_t *e, const pim_text_t *t, const pim_line_t *l, bool 
 		pim_tz_t other;
 		if (tz && strcasecmp(tzid, device_id) == 0) {
 			*utc = pim_tz_local_to_utc(tz, wall);
+		} else if (pim_zone_local_to_utc(tzid, wall, utc)) {
+			/* a named (IANA) zone: the host's zone database knows its whole history */
 		} else if (tz_from_vtimezone(t, tzid, &other)) {
 			*utc = pim_tz_local_to_utc(&other, wall);
 		} else {
 			enc_note(e,
-				"warning: %s uses time zone \"%s\", which is neither the device zone nor described by a VTIMEZONE this encoder can read; refusing to guess the time",
+				"warning: %s uses time zone \"%s\", which is not the device zone, not in the host zone database, and not described by a VTIMEZONE this encoder can read; refusing to guess the time",
 				l->name, tzid);
 			e->unsupported = true;
 			free(tzid);

@@ -190,8 +190,32 @@ static void test_tz_southern_and_fixed(void)
 	assert(pim_tz_parse(blob, sizeof(blob), &tz) == PIM_ERR_PARSE);
 }
 
+static void test_named_zones(void)
+{
+	static const struct { const char *zone; int y, mo, d, h, mi, uy, umo, ud, uh, umi; } c[] = {
+		{ "America/Chicago", 2026, 12, 25, 19, 0, 2026, 12, 26, 1, 0 },
+		{ "America/Chicago", 2026, 7, 4, 12, 0, 2026, 7, 4, 17, 0 },
+		{ "America/Chicago", 2045, 7, 4, 12, 0, 2045, 7, 4, 17, 0 },   /* past the transition table */
+		{ "America/Chicago", 2000, 3, 20, 12, 0, 2000, 3, 20, 18, 0 }, /* the rules before 2007 */
+		{ "America/Chicago", 2026, 3, 8, 2, 30, 2026, 3, 8, 8, 30 },   /* skipped hour */
+		{ "America/Chicago", 2026, 11, 1, 1, 30, 2026, 11, 1, 6, 30 }, /* repeated hour */
+		{ "Australia/Sydney", 2026, 1, 15, 12, 0, 2026, 1, 15, 1, 0 },
+		{ "Asia/Kolkata", 2026, 1, 15, 12, 0, 2026, 1, 15, 6, 30 },
+		{ "/mozilla.org/20070129_1/Europe/Berlin", 2026, 7, 1, 12, 0, 2026, 7, 1, 10, 0 },
+	};
+	for (size_t i = 0; i < sizeof(c) / sizeof(c[0]); i++) {
+		int64_t utc = 0;
+		assert(pim_zone_local_to_utc(c[i].zone, pim_civil_to_seconds(c[i].y, c[i].mo, c[i].d, c[i].h, c[i].mi, 0), &utc));
+		assert(utc == pim_civil_to_seconds(c[i].uy, c[i].umo, c[i].ud, c[i].uh, c[i].umi, 0));
+	}
+	int64_t utc;
+	assert(!pim_zone_local_to_utc("Mars/Olympus", 0, &utc));
+	assert(!pim_zone_local_to_utc("../../etc/passwd", 0, &utc));
+}
+
 int main(void)
 {
+	test_named_zones();
 	test_civil();
 	test_tz_northern();
 	test_tz_southern_and_fixed();

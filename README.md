@@ -1,4 +1,5 @@
 # Syncd
+[!Syncd forwarding CalDAV events from the Jornada 728 to Thunderbird](~/wips/synce-revisited/docs/imgs/jornadasink.jpg)
 
 ## The Shoulders of Giants
 It's so very important to preface (especially nowadays with all these robots running around) that **none of this code was built from scratch**. Had it not been for the hard work of the [SynCE Project](https://sourceforge.net/projects/synce/) and their efforts to understand how these devices talk, we wouldn't get to preserve, what I feel to be, a very interesting chapter in our technological history. 
@@ -16,7 +17,9 @@ In short, here's some of the base level things that you can achieve with 'Syncd'
 * **mounts** the device's file-system as an ordinary `fuse` device
 * **Shares** your host's internet connection with the device if you want it too 
 * **Offers an API** on a local socket with a native C client library
-* **Serves** your calendar, tasks and contacts over CalDAV and CardDAVE
+* **Serves** your calendar, tasks and contacts over CalDAV and CardDAV
+
+[!The Jornada connected to 'TheOldNet.com' over the PPP-NAT connection](~/wips/synce-revisited/docs/imgs/PPPNAT-ONLINE.jpeg)
 
 ```mermaid
 
@@ -111,18 +114,17 @@ git clone https://github.com/no-possum/syncd && cd syncd
 
 There will be some dependencies you'll want to get the most of the software
 ```sh
-build-essential cmake pkg-config libsqlite3-dev libfuse3-dev ppp fuse3 nftables
+sudo apt install build-essential cmake pkg-config libsqlite3-dev libfuse3-dev ppp fuse3 nftables tzdata
 ```
 
 
 There's a `CMakeLists.txt` that will help link everything together. I did also test compiling it the hard way with GCC and raw flags if you want to go a less automated route -- 
 
 ```sh
-mkdir build && cd build \
-cmake .. && make 
+cmake -S . -B build && cmake --build build
 ```
 
-And a simple `./syncd --version` from there should confirm everything's good to go. 
+And a simple `./build/syncd --version` from there should confirm everything's good to go. 
 
 Since we're going to be calling most of these binaries from a system-level daemon that's managing a pppd conneciton, and the udev rules need to be installed for connection stability, `sudo cmake --install build` from the project's root will install syncd at a system level and help install them to the proper locations on the host you're configuring.
 
@@ -137,6 +139,8 @@ Now lets get it ready to add the service file. First, we'll want to add the appr
 ```sh
 sudo groupadd syncd && sudo usermod -aG syncd "$USER"          # then log out and in
 ```
+
+The device shows up in your file manager under `/run/media/<you>/`. The daemon works out who you are from the active desktop login, or from the `syncd` group when you are its only member. On a shared machine you can name the user with `--mount-user NAME` (`sudo systemctl edit syncd`).
 
 The installation will have already installed the necessary service file, so all you need to do is manually reload and up the service.
 

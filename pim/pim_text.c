@@ -31,6 +31,7 @@ void pim_text_free(pim_text_t *t)
 	for (size_t i = 0; i < t->count; i++) {
 		free(t->lines[i].name);
 		free(t->lines[i].params);
+		free(t->lines[i].params_raw);
 		free(t->lines[i].value);
 	}
 	free(t->lines);
@@ -82,10 +83,12 @@ static pim_status_t add_line(pim_text_t *t, size_t *cap, const char *s, size_t n
 	memset(l, 0, sizeof(*l));
 	l->name = dup_upper(s + name_start, semi - name_start);
 	l->params = dup_upper(s + semi, colon - semi);
+	l->params_raw = strndup(s + semi, colon - semi);
 	l->value = malloc(n - colon);
-	if (!l->name || !l->params || !l->value) {
+	if (!l->name || !l->params || !l->params_raw || !l->value) {
 		free(l->name);
 		free(l->params);
+		free(l->params_raw);
 		free(l->value);
 		return PIM_ERR_NOMEM;
 	}

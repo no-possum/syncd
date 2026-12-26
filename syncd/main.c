@@ -97,7 +97,7 @@
  * run_device_session() spawns a `rapi-fuse` child process (identity/
  * fuse_mount.h — same fork+exec-and-own-the-pid pattern ppp_link.c already
  * applies to pppd) mounting the device read-only under
- * /run/media/<mount-user>/ (see resolve_mount_user() below), with
+ * /run/media/<mount-user>/ (see identity/mount_user.h), with
  * "-o allow_other" so the mount is actually readable by whoever that user
  * is and not just by root, which is who syncd itself runs as. This
  * is supervised: it is only attempted once a RAPI session can actually be
@@ -359,30 +359,10 @@ static bool g_fuse_mount_enabled = true;
  * real hardware (2026-10-07). --fuse-read-only stays available to opt out. */
 static bool g_fuse_read_write = true;
 
-/* Real-hardware finding, 2026-09-26: with the mountpoint under
- * g_profile_dir (i.e. /root/.synce-revisited/... when run via sudo, which
- * is how this has been tested), the mount was reachable by root but
- * invisible and unreadable to whatever normal desktop user actually has
- * the device docked — /root itself is 0700, so no amount of permission
- * fixing on the mount's own files helps until something in the path down
- * to it is walkable by that user. --mount-user names who the mount should
- * be discoverable to; it defaults to $SUDO_USER (set by sudo itself, which
- * is how this project is actually being run today) and falls back to
- * "root" — i.e. today's already-broken behavior — only when neither is
- * available (e.g. a systemd-launched daemon with no sudo invoker at all).
- * A real fix for that case is out of scope here; it would mean asking
- * logind who owns the active graphical session rather than an env var. */
-static const char *g_mount_user = NULL; /* resolved in main() once argv parsing has had a chance to override it */
-
-static void resolve_mount_user(char *out, size_t out_size)
-{
-	if (g_mount_user) {
-		snprintf(out, out_size, "%s", g_mount_user);
-		return;
-	}
-	const char *sudo_user = getenv("SUDO_USER");
-	snprintf(out, out_size, "%s", (sudo_user && sudo_user[0]) ? sudo_user : "root");
-}
+/* Who the device mount belongs to (/run/media/<user>/), from --mount-user.
+ * NULL lets each device session work it out when the device attaches
+ * (identity/mount_user.h). */
+static const char *g_mount_user = NULL;
 
 /* --rapi-wait: how long (seconds) to keep retrying a refused port-990
  * connection right after the DCCM handshake before giving up on the initial
@@ -526,9 +506,6 @@ static void stop_api_services(void)
 	session_service_stop();
 }
 
-/* Resolved once in main(); the string device sessions mount under. */
-static char g_mount_user_resolved[128];
-
 /* The settings every device session shares, taken from the globals above.
  * The hooks differ per mode and are filled in by the callers. */
 static void fill_session_config(device_session_config_t *config)
@@ -543,7 +520,7 @@ static void fill_session_config(device_session_config_t *config)
 	config->fuse_mount_enabled = g_fuse_mount_enabled;
 	config->fuse_read_write = g_fuse_read_write;
 	config->rapi_fuse_path = g_rapi_fuse_path;
-	config->mount_user = g_mount_user_resolved;
+	config->mount_user = g_mount_user;
 	config->shutdown_requested = &g_shutdown_requested;
 }
 
@@ -1085,7 +1062,6 @@ int main(int argc, char **argv)
 
 	/* Connectivity manager + providers. Sessions go through this for every
 	 * link; nothing below this point touches pppd or the allocator directly. */
-	resolve_mount_user(g_mount_user_resolved, sizeof(g_mount_user_resolved));
 	(void)g_connect_helper;
 	g_connectivity = connectivity_manager_create(g_network);
 	usb_serial_config_defaults(&g_usb_serial_config);

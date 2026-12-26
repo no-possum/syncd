@@ -15,6 +15,7 @@
 #ifndef _DEFAULT_SOURCE
 #define _DEFAULT_SOURCE
 #endif
+#include "mount_user.h"
 #include "device_session.h"
 
 #include "../identity/fuse_mount.h"
@@ -69,7 +70,7 @@ void device_session_config_defaults(device_session_config_t *config)
 	config->fuse_mount_enabled = true;
 	config->fuse_read_write = true;
 	config->rapi_fuse_path = "rapi-fuse";
-	config->mount_user = "root";
+	config->mount_user = NULL; /* work it out at attach time */
 }
 
 /* Everything one running session carries around. */
@@ -151,8 +152,12 @@ static fuse_mount_t *start_fuse_mount(const device_session_config_t *config, con
 	const char *device_ip, const char *pseudo_guid, const char *password, uint8_t pw_key)
 {
 	char mountpoint[512];
-	snprintf(mountpoint, sizeof(mountpoint), "/run/media/%s/syncd-%s",
-		config->mount_user ? config->mount_user : "root", pseudo_guid);
+	char user[128];
+	if (config->mount_user)
+		snprintf(user, sizeof(user), "%s", config->mount_user);
+	else
+		mount_user_resolve(user, sizeof(user));
+	snprintf(mountpoint, sizeof(mountpoint), "/run/media/%s/syncd-%s", user, pseudo_guid);
 
 	/* The same password/key already negotiated on the DCCM connection (and
 	 * used for the RAPI probe) go to rapi-fuse through an inherited pipe —

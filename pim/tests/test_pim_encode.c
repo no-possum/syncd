@@ -269,6 +269,15 @@ static void test_appointment_edits(void)
 		pim_encoded_free(&e);
 		free(t1);
 	}
+	/* a named zone needs no VTIMEZONE; the parser must keep the name's case */
+	t1 = sub(strdup(text), "DTSTART:20261021T170000Z", "DTSTART;TZID=America/Chicago:20261022T133000");
+	t1 = sub(t1, "DTEND:20261021T190000Z\r\n", "DURATION:PT45M\r\n");
+	assert(pim_encode(PIM_KIND_APPOINTMENT, t1, strlen(t1), fx, fn, &eo, &e) == PIM_OK);
+	assert(pim_record_parse(e.payload, e.len, &r) == PIM_OK);
+	assert(prop(&r, 0x420d, PIM_VT_FILETIME)->filetime == rb_ft(2026, 10, 22, 18, 30, 0));
+	pim_record_free(&r);
+	pim_encoded_free(&e);
+	free(t1);
 	/* an unknown zone is refused, not guessed */
 	t1 = sub(strdup(text), "DTSTART:20261021T170000Z", "DTSTART;TZID=Mars/Olympus:20261022T133000");
 	assert(pim_encode(PIM_KIND_APPOINTMENT, t1, strlen(t1), fx, fn, &eo, &e) == PIM_ERR_UNSUPPORTED && !e.payload);
