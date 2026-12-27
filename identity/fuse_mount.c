@@ -6,6 +6,7 @@
 
 #include <errno.h>
 #include <fcntl.h>
+#include <pwd.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -87,7 +88,7 @@ static int mkdir_p(const char *path)
 }
 
 fuse_mount_t *fuse_mount_start(const char *rapi_fuse_path, const char *device_ip,
-	const char *mountpoint, bool read_write, const char *password, uint8_t pw_key)
+	const char *mountpoint, const char *owner, bool read_write, const char *password, uint8_t pw_key)
 {
 	clear_stale_mount(mountpoint); /* from an earlier crash; harmless no-op otherwise */
 
@@ -110,6 +111,22 @@ fuse_mount_t *fuse_mount_start(const char *rapi_fuse_path, const char *device_ip
 		fcntl(cred_pipe[0], F_SETFD, FD_CLOEXEC);
 		fcntl(cred_pipe[1], F_SETFD, FD_CLOEXEC);
 	}
+
+	/* looked up here because getpwnam_r() is not safe between fork() and exec() */
+	uid_t uid = 0;
+	gid_t gid = 0;
+	struct passwd pw, *found = NULL;
+	char pwbuf[4096];
+	if (owner && getpwnam_r(owner, &pw, pwbuf, sizeof(pwbuf), &found) == 0 && found) {
+		uid = pw.pw_uid;
+		gid = pw.pw_gid;
+	} else if (owner) {
+		sr_warning("mount owner '%s' not found; only root can use %s", owner, mountpoint);
+	}
+	char mount_options[160];
+	snprintf(mount_options, sizeof(mount_options),
+		"allow_other,default_permissions,uid=%u,gid=%u,umask=077,"
+		"attr_timeout=15,entry_timeout=15,negative_timeout=15", (unsigned)uid, (unsigned)gid);
 
 	pid_t pid = fork();
 	if (pid < 0) {
@@ -156,7 +173,7 @@ fuse_mount_t *fuse_mount_start(const char *rapi_fuse_path, const char *device_ip
 		 * seconds (observed: ~1000 packets). A short kernel-side cache
 		 * absorbs that; changes made on the device itself show up within the
 		 * timeout. */
-		argv[n++] = "allow_other,attr_timeout=15,entry_timeout=15,negative_timeout=15";
+		argv[n++] = mount_options;
 		if (read_write)
 			argv[n++] = "--read-write";
 		if (have_creds) {

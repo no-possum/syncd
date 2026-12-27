@@ -162,7 +162,7 @@ static fuse_mount_t *start_fuse_mount(const device_session_config_t *config, con
 	/* The same password/key already negotiated on the DCCM connection (and
 	 * used for the RAPI probe) go to rapi-fuse through an inherited pipe —
 	 * see fuse_mount.h. A locked device mounts too. */
-	fuse_mount_t *m = fuse_mount_start(config->rapi_fuse_path, device_ip, mountpoint, config->fuse_read_write,
+	fuse_mount_t *m = fuse_mount_start(config->rapi_fuse_path, device_ip, mountpoint, user, config->fuse_read_write,
 		password, pw_key);
 	if (!m) {
 		sr_warning("[%s] failed to start rapi-fuse", label);

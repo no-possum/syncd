@@ -64,6 +64,10 @@ typedef struct fuse_mount fuse_mount_t;
  * to be able to walk the path down to it, which a mount buried under
  * /root never allows no matter what allow_other does.
  *
+ * `owner`: the only user (besides root) who may use the mount. The files are
+ * shown as theirs with no access for anyone else, and default_permissions makes
+ * the kernel enforce it. Unknown or NULL = root only.
+ *
  * `read_write`: passed straight through as rapi-fuse's own "--read-write"
  * flag (see rapi_fuse.c's file header on why write support defaults off
  * there) — false gives exactly M4's original read-only behavior.
@@ -89,7 +93,7 @@ typedef struct fuse_mount fuse_mount_t;
  * the caller's `password` buffer stays the caller's responsibility.
  */
 fuse_mount_t *fuse_mount_start(const char *rapi_fuse_path, const char *device_ip,
-	const char *mountpoint, bool read_write, const char *password, uint8_t pw_key);
+	const char *mountpoint, const char *owner, bool read_write, const char *password, uint8_t pw_key);
 
 /* Non-blocking liveness check — true if the child rapi-fuse process is
  * still running. Does not confirm the mount is actually serving requests,

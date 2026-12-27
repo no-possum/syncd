@@ -60,7 +60,7 @@ static void test_password_via_pipe_not_argv(void)
 {
 	unlink(ARGS);
 	unlink(CREDS);
-	fuse_mount_t *m = fuse_mount_start(FAKE, "192.168.131.129", MNT, true, "hunter2", 0x5a);
+	fuse_mount_t *m = fuse_mount_start(FAKE, "192.168.131.129", MNT, NULL, true, "hunter2", 0x5a);
 	assert(m);
 	wait_for_exit(m);
 
@@ -87,7 +87,7 @@ static void test_no_password_no_cred_fd(void)
 	unlink(ARGS);
 	unlink(CREDS);
 	unlink(CREDS ".none");
-	fuse_mount_t *m = fuse_mount_start(FAKE, "192.168.131.129", MNT, false, NULL, 0);
+	fuse_mount_t *m = fuse_mount_start(FAKE, "192.168.131.129", MNT, NULL, false, NULL, 0);
 	assert(m);
 	wait_for_exit(m);
 
