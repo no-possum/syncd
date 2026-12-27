@@ -11,6 +11,7 @@
 #include <errno.h>
 #include <poll.h>
 #include <pthread.h>
+#include <stdatomic.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -238,7 +239,7 @@ bool control_server_await_password(const char *session_id, dccm_control_conn_t *
 
 static pthread_t g_query_thread;
 static int g_query_fd = -1;
-static volatile sig_atomic_t g_query_stop;
+static atomic_bool g_query_stop;
 static char g_query_path[108];
 static char g_query_profile_dir[512];
 
