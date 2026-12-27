@@ -170,7 +170,7 @@ syncd partnership list
 The hostname of your computer should now show up in the partnership list in one of the slots. `Syncd` can synchronise without a partnership of its own, but for the integrity of your data store I would make one first to keep straight who owns what (especially if your using multiple devices). 
 
 ### Your First Sync
-Out of the box, `syncd` will be set to read only, so nothing you do on the host gets written to the device unless you say so. Once you've gotten your device's partnership set up, you should be clear to run -- 
+Out of the box, `syncd`'s sync will be set to read only, so nothing you do on the host gets written to the device unless you say so. The mounted folder is separate: it is writable, so changes you make there go straight to the device. Start the daemon with `--fuse-read-only` to prevent that. Once you've gotten your device's partnership set up, you should be clear to run -- 
 
 ```sh
 syncd sync now
@@ -209,6 +209,8 @@ One feature that I'm most proud of is being able to natively sync calendar, task
 enabled = true
 bind = "0.0.0.0"       # leave as 127.0.0.1 if you only need it on this machine
 ```
+
+With `0.0.0.0`, anyone on your network could read your password and calendar data in transit, because the connection isn't encrypted. Only do this on a network you trust, and see [Serving the network](docs/SYNCD_DAV.md#serving-the-network) for how to add encryption.
 
 Make yourself a login and restart the service --
 
