@@ -96,7 +96,7 @@
  * FUSE (Milestone 4): once M2's probe-and-close cycle above finishes,
  * run_device_session() spawns a `rapi-fuse` child process (identity/
  * fuse_mount.h — same fork+exec-and-own-the-pid pattern ppp_link.c already
- * applies to pppd) mounting the device read-only under
+ * applies to pppd) mounting the device read-write (--fuse-read-only opts out) under
  * /run/media/<mount-user>/ (see identity/mount_user.h), with
  * "-o allow_other" so the mount is actually readable by whoever that user
  * is and not just by root, which is who syncd itself runs as. This
