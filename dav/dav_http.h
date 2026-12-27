@@ -61,6 +61,9 @@ typedef struct {
 	int idle_seconds;
 	dav_http_handler_t handler;
 	void *handler_ctx;
+	/* Called after the headers, before a body is read. False = send `res` and close. */
+	bool (*allow_body)(void *ctx, const dav_http_request_t *req, dav_http_response_t *res);
+	int request_seconds; /* longest time one request may take to arrive; 0 = 30 */
 } dav_http_options_t;
 
 typedef struct dav_http_server dav_http_server_t;

@@ -160,6 +160,8 @@ typedef struct {
 	int fd;
 	char *buf;
 	size_t len, cap;
+	time_t deadline; /* 0 = none yet; set when a request's first byte arrives */
+	int limit;
 } reader_t;
 
 static ssize_t reader_fill(reader_t *r)
@@ -173,9 +175,15 @@ static ssize_t reader_fill(reader_t *r)
 		r->cap = cap;
 	}
 	for (;;) {
+		struct timespec now;
+		clock_gettime(CLOCK_MONOTONIC, &now);
+		if (r->deadline && now.tv_sec >= r->deadline)
+			return -1;
 		ssize_t n = recv(r->fd, r->buf + r->len, r->cap - r->len, 0);
 		if (n < 0 && errno == EINTR)
 			continue;
+		if (n > 0 && !r->deadline)
+			r->deadline = now.tv_sec + r->limit;
 		if (n > 0)
 			r->len += (size_t)n;
 		return n;
@@ -324,6 +332,18 @@ static int read_request(conn_t *c, reader_t *r, char **head_out, dav_http_reques
 			return 413;
 		content_length = (size_t)v;
 	}
+	if ((chunked || content_length) && c->server->opt.allow_body) {
+		dav_http_response_t res;
+		memset(&res, 0, sizeof(res));
+		if (!c->server->opt.allow_body(c->server->opt.handler_ctx, req, &res)) {
+			send_response(c->fd, &res, false, true);
+			dav_buf_free(&res.headers);
+			dav_buf_free(&res.body);
+			return -1;
+		}
+		dav_buf_free(&res.headers);
+		dav_buf_free(&res.body);
+	}
 	if (expect && !strcasecmp(expect, "100-continue") && (chunked || content_length)) {
 		if (!send_all(c->fd, "HTTP/1.1 100 Continue\r\n\r\n", 25))
 			return -1;
@@ -370,7 +390,7 @@ static void *conn_main(void *arg)
 {
 	conn_t *c = arg;
 	dav_http_server_t *server = c->server;
-	reader_t r = {.fd = c->fd};
+	reader_t r = {.fd = c->fd, .limit = server->opt.request_seconds > 0 ? server->opt.request_seconds : 30};
 
 	for (;;) {
 		dav_http_request_t req;
@@ -379,6 +399,7 @@ static void *conn_main(void *arg)
 		char *head = NULL;
 		dav_buf_t body;
 		dav_buf_init(&body);
+		r.deadline = 0;
 		int rc = read_request(c, &r, &head, &req, &body);
 		bool keep = false;
 		if (rc > 0) {

@@ -1659,6 +1659,12 @@ static bool authenticate(rq_t *rq)
 	return true;
 }
 
+static bool dav_allow_body(void *ctx, const dav_http_request_t *req, dav_http_response_t *res)
+{
+	rq_t rq = {.srv = ctx, .req = req, .res = res};
+	return authenticate(&rq);
+}
+
 void dav_server_handle(void *ctx, const dav_http_request_t *req, dav_http_response_t *res)
 {
 	dav_server_t *srv = ctx;
@@ -1786,7 +1792,7 @@ dav_server_t *dav_server_start(const dav_server_options_t *options, char *err, s
 	if (!srv)
 		return NULL;
 	dav_http_options_t http = {.bind = srv->config.bind, .port = srv->config.port, .handler = dav_server_handle,
-		.handler_ctx = srv};
+		.handler_ctx = srv, .allow_body = dav_allow_body};
 	srv->http = dav_http_server_start(&http, err, err_size);
 	if (!srv->http) {
 		dav_server_stop(srv);
