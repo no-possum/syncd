@@ -1128,3 +1128,11 @@ if(SYNCD_BUILD_TESTS)
         endif()
     endforeach()
 endif()
+
+# Debian package: cpack -G DEB, from the build directory. Build it with
+# -DSYNCD_INSTALL_CONFIG=OFF so an upgrade cannot replace a user's syncd.conf.
+set(CPACK_PACKAGE_CONTACT "no-possum <https://github.com/no-possum/syncd>")
+set(CPACK_DEBIAN_PACKAGE_DEPENDS "ppp, fuse3, nftables, tzdata")
+set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
+set(CPACK_DEBIAN_FILE_NAME DEB-DEFAULT)
+include(CPack)
