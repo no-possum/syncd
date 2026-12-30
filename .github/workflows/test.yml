@@ -1,0 +1,25 @@
+name: test
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: normal
+            cflags: ""
+          - name: sanitizers   # also catches memory mistakes
+            cflags: "-fsanitize=address,undefined -fno-sanitize-recover=all -g"
+    name: ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: sudo apt-get update && sudo apt-get install -y build-essential cmake pkg-config libsqlite3-dev libfuse3-dev tzdata
+      - run: cmake -S . -B build -DCMAKE_C_FLAGS="${{ matrix.cflags }}"
+      - run: cmake --build build -j2
+      - run: ctest --test-dir build -j2 --output-on-failure
+        env:
+          ASAN_OPTIONS: detect_leaks=0  # one test leaks on purpose
