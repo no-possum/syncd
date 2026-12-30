@@ -3,11 +3,12 @@
 #include "../hotplug_scan.h"
 
 #include <assert.h>
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-static const char *test_root = "/tmp/syncd_test_sysfs";
+static char test_root[] = "/tmp/syncd_test_sysfs_XXXXXX";
 
 /* Builds a synthetic tree shaped like /sys/class/tty:
  *   <root>/<tty_name>/device/driver -> a symlink whose target's basename is
@@ -37,6 +38,11 @@ static void make_fake_tty_no_driver(const char *root, const char *tty_name)
 
 static void reset_test_root(void)
 {
+	static bool created;
+	if (!created) {
+		assert(mkdtemp(test_root));
+		created = true;
+	}
 	char cmd[256];
 	snprintf(cmd, sizeof(cmd), "rm -rf '%s' && mkdir -p '%s'", test_root, test_root);
 	assert(system(cmd) == 0);

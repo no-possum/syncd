@@ -3,17 +3,25 @@
 #include "../device_registry.h"
 
 #include <assert.h>
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
-static const char *test_dir = "/tmp/syncd_test_registry";
+static char test_dir[] = "/tmp/syncd_test_registry_XXXXXX";
 
 static void reset_test_dir(void)
 {
-	system("rm -rf /tmp/syncd_test_registry && mkdir -p /tmp/syncd_test_registry");
+	static bool created;
+	if (!created) {
+		assert(mkdtemp(test_dir));
+		created = true;
+	}
+	char cmd[256];
+	snprintf(cmd, sizeof(cmd), "rm -rf '%s' && mkdir -p '%s'", test_dir, test_dir);
+	assert(system(cmd) == 0);
 }
 
 static void test_new_profile_roundtrip(void)
