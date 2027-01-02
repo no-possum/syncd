@@ -42,7 +42,7 @@ device record by the [PIM codecs](PIM.md).
 
 ## Differences from the design document
 
-Compared with [../design/SYNCD_API_AND_STORE_DESIGN.md](../design/SYNCD_API_AND_STORE_DESIGN.md), section 8.3:
+Compared with ../design/SYNCD_API_AND_STORE_DESIGN.md, section 8.3:
 
 - Devices live under `/dav/devices/<device>/` and users under
   `/dav/principals/<user>/` (the design had `/dav/<device>/`), so a device

@@ -54,4 +54,4 @@ half a run. One run per device at a time.
 ## Checking and copying
 
 `syncd-store check` and `syncd-store backup`: [../BACKUP_AND_RECOVERY.md](../BACKUP_AND_RECOVERY.md). The reasons behind the design
-are in [../design/SYNCD_API_AND_STORE_DESIGN.md](../design/SYNCD_API_AND_STORE_DESIGN.md), section 4.
+are in ../design/SYNCD_API_AND_STORE_DESIGN.md, section 4.

@@ -77,6 +77,11 @@ typedef struct {
 	uint32_t last_unknown_notify_code;
 	unsigned unknown_commands;     /* any other command */
 	uint16_t last_unknown_command;
+	/* Optional. Told about every id a notification names, also when the state
+	 * it reports is the one already held: the inventory keeps only the latest
+	 * state, which cannot show that an object changed AGAIN. */
+	void (*on_id)(void *ctx, uint32_t type_id, uint32_t object_id, rra_id_state_t state);
+	void *on_id_ctx;
 } rra_inventory_t;
 
 void rra_inventory_init(rra_inventory_t *inv, uint32_t max_ids_per_type);

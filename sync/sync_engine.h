@@ -44,6 +44,59 @@
 
 #include <signal.h>
 
+/*
+ * LIVE MODE. With options->live set, the run does not close the session after
+ * the catch-up above. It reports the catch-up (caught_up), then waits and
+ * applies changes in small batches, each its own store transaction, with the
+ * same order: fetch, store, checkpoint, acknowledge, push. Nothing is held
+ * while waiting. An object the device announced again after the batch began is
+ * not acknowledged, and a batch never infers a deletion from a missing id.
+ */
+#define SYNC_LIVE_HOST 1u    /* the host side of the store changed */
+#define SYNC_LIVE_NOW 2u     /* process what is waiting without the quiet period (sync.run) */
+#define SYNC_LIVE_RESTART 4u /* close the session; the caller starts again from catch-up */
+
+typedef enum {
+	SYNC_LIVE_NOT_STARTED = 0,
+	SYNC_LIVE_STOPPED,  /* cancel was set */
+	SYNC_LIVE_RESTARTED,/* SYNC_LIVE_RESTART, or too many notices to track */
+	SYNC_LIVE_LINK,     /* the device closed the connection (undock, suspend) */
+	SYNC_LIVE_ERROR,    /* protocol or store error: the session was given up */
+} sync_live_end_t;
+const char *sync_live_end_str(sync_live_end_t end);
+
+struct sync_engine_report;
+
+typedef struct {
+	int wake_fd;                         /* readable when take() has something, or to notice cancel; required */
+	unsigned (*take)(void *ctx);         /* drains wake_fd, returns SYNC_LIVE_* bits */
+	void (*caught_up)(void *ctx, const struct sync_engine_report *report);
+	bool (*batch_begin)(void *ctx);      /* take the device's turn; false = stop */
+	/* Always called after a successful batch_begin. Also called with NULL, without
+	 * batch_begin, when a SYNC_LIVE_NOW request found nothing to do. */
+	void (*batch_end)(void *ctx, const struct sync_engine_report *batch);
+	void (*log)(void *ctx, const char *message); /* may be NULL */
+	void *ctx;
+	int quiet_ms;                        /* silence before a batch with device notices; 0 = 2000 */
+	int host_quiet_ms;                   /* ... with only host writes, which arrive complete; 0 = 500 */
+	int max_wait_ms;                     /* steady changes cannot postpone a batch beyond this; 0 = 10000 */
+} sync_live_hooks_t;
+
+/*
+ * THE HOST FOLDER (file_mirror.h), for the files stream. The engine only says
+ * when: import() while no store transaction is open and before host changes are
+ * looked for, export() after each run or batch has been committed. In live mode
+ * changed() is polled so that a change in the folder wakes the held session.
+ */
+typedef struct {
+	void *ctx;
+	bool (*import)(void *ctx); /* true = the store changed */
+	/* report: the run or batch just committed, NULL when there was none */
+	void (*export)(void *ctx, struct sync_engine_report *report);
+	bool (*changed)(void *ctx); /* true once per change seen */
+	int poll_ms;                /* 0 = 1000 */
+} sync_folder_hooks_t;
+
 typedef struct {
 	syncd_store_t *store;            /* required */
 	const char *device_key;          /* the store's device key: the device registry's profile name */
@@ -64,6 +117,8 @@ typedef struct {
 	/* optional progress callback: phase is "read", "ack", "push" or "done"; datastore may be NULL */
 	void (*progress)(void *ctx, const char *phase, const char *datastore);
 	void *progress_ctx;
+	const sync_live_hooks_t *live;   /* NULL = close the session after the catch-up */
+	const sync_folder_hooks_t *folder; /* NULL = no host folder */
 } sync_engine_options_t;
 
 void sync_engine_options_default(sync_engine_options_t *options);
@@ -93,7 +148,10 @@ typedef struct {
 	char note[200];               /* first thing worth telling a person, or "" */
 } sync_engine_stream_report_t;
 
-typedef struct {
+typedef struct sync_engine_report {
+	sync_live_end_t live_end;     /* why the live phase ended; NOT_STARTED without one */
+	char live_error[200];         /* for SYNC_LIVE_ERROR */
+	int live_latency_ms;          /* batch: from the first notice or write syncd saw to done */
 	rra_status_t status;          /* RRA_OK when the session completed (individual objects may still have failed) */
 	char result[12];              /* "ok", "partial" or "failed": what was recorded in the store's run log */
 	char error[600];              /* why, when not "ok" */

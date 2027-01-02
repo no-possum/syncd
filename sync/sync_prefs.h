@@ -18,6 +18,8 @@
  *       contacts = true
  *       calendar = true
  *       tasks = true
+ *       files_dir = "~/Jornada"  # optional: keep the device's files in <files_dir>/<device>
+ *       files_user = "alice"     # optional: whose folder; default: who created the partnership
  *
  *   DEVICE   <profile-dir>/<device>.sync  (a sidecar next to the device's
  *            .profile; device_profile_t itself is not touched)
@@ -26,6 +28,8 @@
  *       stream.contacts=...   stream.calendar=...   stream.tasks=...
  *       automatic=on|off|default
  *       partner.<8 hex id>=<slot>|<created unix time>|<computer name>
+ *       partner_user.<8 hex id>=<Linux user who created it>
+ *       partner_dir.<8 hex id>=<absolute folder for this partnership, instead of files_dir/<device>>
  *
  * Effective value of a stream = rra_enabled AND global stream switch AND
  * (device preference, where "default" follows the global switch). A device
@@ -44,6 +48,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <sys/types.h>
 #include <time.h>
 
 #define SYNC_PREFS_DEFAULT_CONFIG_PATH "/etc/syncd/syncd.conf"
@@ -69,6 +74,8 @@ typedef struct {
 	bool rra_enabled;
 	bool automatic;
 	bool stream[SYNC_STREAM_COUNT];
+	char files_dir[400];  /* "" = no host folder */
+	char files_user[64];  /* "" = the user recorded with the partnership */
 } sync_global_config_t;
 
 void sync_global_defaults(sync_global_config_t *cfg);
@@ -87,6 +94,8 @@ typedef struct {
 	int slot;        /* slot it was created in (1 or 2) */
 	time_t created;
 	char name[64];   /* computer name written to the device's PName */
+	char user[64];   /* Linux user the files folder belongs to, "" = none recorded */
+	char files_dir[400]; /* this partnership's own folder, "" = none */
 } sync_partner_record_t;
 
 typedef struct {
@@ -109,6 +118,10 @@ const sync_partner_record_t *sync_device_prefs_find_partner(const sync_device_pr
 /* Adds or replaces the record for `id`. false if the table is full. */
 bool sync_device_prefs_put_partner(sync_device_prefs_t *prefs, uint32_t id, int slot, const char *name, time_t created);
 bool sync_device_prefs_drop_partner(sync_device_prefs_t *prefs, uint32_t id);
+/* Records `user` for the partnership unless one is recorded already. true = changed. */
+bool sync_device_prefs_claim_user(sync_device_prefs_t *prefs, uint32_t id, const char *user);
+/* The login name of `uid` into out. false for root (nothing to record) and unknown ids. */
+bool sync_user_name(uid_t uid, char *out, size_t out_size);
 
 typedef struct {
 	bool enabled;

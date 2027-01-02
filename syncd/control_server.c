@@ -11,6 +11,7 @@
 #include <errno.h>
 #include <poll.h>
 #include <pthread.h>
+#include <stdatomic.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -238,7 +239,7 @@ bool control_server_await_password(const char *session_id, dccm_control_conn_t *
 
 static pthread_t g_query_thread;
 static int g_query_fd = -1;
-static volatile sig_atomic_t g_query_stop;
+static atomic_bool g_query_stop; /* set by the stop call, read by the query thread */
 static char g_query_path[108];
 static char g_query_profile_dir[512];
 
@@ -317,7 +318,7 @@ bool control_server_start_query_thread(const char *socket_path, const char *prof
 	snprintf(g_query_path, sizeof(g_query_path), "%s", socket_path);
 	snprintf(g_query_profile_dir, sizeof(g_query_profile_dir), "%s", profile_dir ? profile_dir : "");
 	g_query_fd = fd;
-	g_query_stop = 0;
+	g_query_stop = false;
 	if (pthread_create(&g_query_thread, NULL, query_thread_main, NULL) != 0) {
 		close(fd);
 		unlink(socket_path);
@@ -331,7 +332,7 @@ void control_server_stop_query_thread(void)
 {
 	if (g_query_fd < 0)
 		return;
-	g_query_stop = 1;
+	g_query_stop = true;
 	pthread_join(g_query_thread, NULL);
 	close(g_query_fd);
 	unlink(g_query_path);

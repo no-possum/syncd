@@ -28,7 +28,7 @@ static int g_rapi_port = RAPI_DEFAULT_PORT;
 static int g_open_wait = OPEN_WAIT_SECONDS;
 
 static const dev_method_t *const g_tables[] = {dev_system_methods, dev_file_methods, dev_registry_methods,
-	dev_database_methods, dev_partnership_methods, NULL};
+	dev_database_methods, dev_partnership_methods, dev_companion_methods, NULL};
 
 const char *dev_profile_dir(void)
 {

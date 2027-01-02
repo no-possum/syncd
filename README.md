@@ -1,5 +1,13 @@
+![syncdbanner](docs/imgs/syncd-ban.png)
+
 # Syncd
-[!Syncd forwarding CalDAV events from the Jornada 728 to Thunderbird](~/wips/synce-revisited/docs/imgs/jornadasink.jpg)
+`syncd` is a rebuild of the original SynCE project and associated libraries, reconstructing the native syncronization engine running on native linux. Supported features include:
+- connects by itself when you cradle your device, or when you evoke the device side `rapi`handler 'PC Link'.
+- Syncronizes files, contacts, appointments and tasks through native replication
+- Mounts the device file system as a standard FUSE device
+- Passes along your host's internet connection to the device if you want it too
+- Offers an API with a native C client library
+- Serves your calendar, tasks and contacts over CalDAV and CardDAV
 
 ## The Shoulders of Giants
 It's so very important to preface (especially nowadays with all these robots running around) that **none of this code was built from scratch**. Had it not been for the hard work of the [SynCE Project](https://sourceforge.net/projects/synce/) and their efforts to understand how these devices talk, we wouldn't get to preserve, what I feel to be, a very interesting chapter in our technological history. 
@@ -9,17 +17,10 @@ Syncd is a new implementation of this protocol orchestration, built for modern L
 I now have a much deeper respect for what it is that they accomplished by themselves with only their own minds at their disposals. Attribution can be found in the third-party documentation, and they've more than earned them. 
 
 ## Familiarizing with the Architecture 
-Windows CE devices would typically communicate through an ActiveSync connection, partnered with a host machine to assist it with networking and system management. A lot of the times, applications would need to be installed through the hosts environment for them to be staged for installation on the device. This is convoluted and obviously attempts to bottle the user into the provided ecosystem.
+Windows CE devices would typically communicate through an ActiveSync connection, partnered with a host machine to assist it with networking and system management. A lot of the times, applications would need to be installed through the hosts environment for them to be staged for installation on the device. 
 
-In short, here's some of the base level things that you can achieve with 'Syncd' as it stands:
-* **connects by itself** when you dock the device
-* **synchronizes** files, contacts appointments and tasks -- in both directions if you enable it
-* **mounts** the device's file-system as an ordinary `fuse` device
-* **Shares** your host's internet connection with the device if you want it too 
-* **Offers an API** on a local socket with a native C client library
-* **Serves** your calendar, tasks and contacts over CalDAV and CardDAV
+This is convoluted and obviously attempts to bottle the user into the provided ecosystem.
 
-[!The Jornada connected to 'TheOldNet.com' over the PPP-NAT connection](~/wips/synce-revisited/docs/imgs/PPPNAT-ONLINE.jpeg)
 
 ```mermaid
 
@@ -148,6 +149,36 @@ The installation will have already installed the necessary service file, so all 
 sudo systemctl daemon-reload && sudo systemctl enable --now syncd && journalctl -u syncd -f
 ```
 
+### Packages (Debian, Ubuntu and Arch)
+
+If you installed with `cmake --install` before, remove that first. The copy under `/usr/local` takes precedence over the packaged one:
+
+```sh
+sudo systemctl disable --now syncd
+sudo xargs rm -f < build/install_manifest.txt
+```
+
+Debian 12 or newer and derivatives (amd64, arm64):
+
+```sh
+sudo install -d /etc/apt/keyrings
+curl -fsSL https://no-possum.github.io/syncd/syncd.asc | sudo tee /etc/apt/keyrings/syncd.asc >/dev/null
+echo "deb [signed-by=/etc/apt/keyrings/syncd.asc] https://no-possum.github.io/syncd/apt stable main" | sudo tee /etc/apt/sources.list.d/syncd.list
+sudo apt update && sudo apt install syncd
+```
+
+Arch (x86_64):
+
+```sh
+curl -fsSL https://no-possum.github.io/syncd/syncd.asc | sudo pacman-key --add -
+sudo pacman-key --finger "Syncd packages"   # note the fingerprint
+sudo pacman-key --lsign-key "Syncd packages"
+printf '\n[syncd]\nServer = https://no-possum.github.io/syncd/arch/$arch\n' | sudo tee -a /etc/pacman.conf
+sudo pacman -Syu syncd
+```
+
+Neither package enables the service. Review `/etc/syncd/syncd.conf`, add yourself to the `syncd` group, then `sudo systemctl enable --now syncd`.
+
 ### Connecting a client 
 Cradle/Connect your device, listen for the oh-so-satisfying little jingle that confirms it's working, and run --
 
@@ -201,7 +232,24 @@ push_deletes = false   # leave this off until you're sure you want it
 
 Restart the daemon with `sudo systemctl restart syncd` and run another sync with `syncd sync now`. If you'd rather not have to think about it or prefer the daemon initiate the sync for you, set `automatic = true` within the `[services.sync]` group and it will sync every time you dock. 
 
-### Holy Shit its CalDAV
+## The device companion
+![syncd daemon](docs/imgs/syncdcomp.jpeg)
+
+The optimal experience I was aiming for was one that allows for syncd to run head-less, and for it to enable the device to be more independent through it. 
+
+Syncd's device side companion is a small program that sits in the handheld's taskbar. It shows whether Syncd is connected, syncing or needs attention. Start a sync, or select 'Settings' and toggle switches for what gets synced. Set it up right after your first partnership. It is optional: devices connect and sync without it.
+
+1. Set `enabled = true` under `[services.companion]` in `/etc/syncd/syncd.conf` and restart syncd.
+2. Connect the device.
+3. `sudo syncd companion install`
+
+That copies the program and its settings to the device, adds it to StartUp and starts it. Packages include the built program. Presently, only the ARM architecture is supported with the pre-compiled binary (I'm looking to support SH3 & MIPS platforms eventually but).
+
+From a source checkout, run `companion/build.sh` before `cmake --install`. If you copied an earlier version over by hand, choose Exit in it first and delete that copy.
+
+
+## Holy Shit its CalDAV
+![Syncd forwarding CalDAV events from the Jornada 728 to Thunderbird](docs/imgs/jornadasink.jpg)
 One feature that I'm most proud of is being able to natively sync calendar, tasks and contacts too and from the device along their standard replication streams. Getting started is as simple as enabling the CalDAV server and setting it's associated address in the `syncd` config -- 
 
 ```conf
@@ -218,6 +266,13 @@ sudo systemctl restart syncd
 ```
 
 Then, point your calendar app at `http://<whateverthefuck>:8008/dav/`. I've gotten appointments and tasks working through Thunderbird and have been able to export singular VCARDS from contacts as a proof of concept.
+
+
+### it can connect to the internet?
+![The Jornada connected to 'TheOldNet.com' over the PPP-NAT connection](docs/imgs/PPPNAT-ONLINE.jpeg)
+
+
+Details and limits: [docs/SYNCD_COMPANION.md](docs/SYNCD_COMPANION.md).
 
 ## Want TODO
 - [ ] A MailSyncing transport helper

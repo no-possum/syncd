@@ -56,7 +56,7 @@
  * ERROR_NO_MORE_FILES, 0x50 ERROR_FILE_EXISTS, all confirmed against real
  * hardware) and suggested "a small table of these mappings somewhere
  * central once M4/M5 need to translate them into errno values for FUSE" —
- * last_error_to_errno() below is that table. It only carries the handful
+ * fuse_errno_from_last_error() (fuse_rename.c) is that table. It only carries the handful
  * of codes actually seen so far; extend it as new codes turn up rather
  * than guessing ahead of evidence.
  *
@@ -96,6 +96,8 @@
 #include <fuse.h>
 
 #include "../ops/file_ops.h"
+#include "../ops/system_ops.h"
+#include "fuse_rename.h"
 #include "../../support/log.h"
 #include "../../support/secure.h"
 #include "../../support/version_flag.h"
@@ -107,10 +109,19 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/statvfs.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
 #define MAX_RAPI_PATH 1024
+
+#ifndef RENAME_NOREPLACE
+#define RENAME_NOREPLACE (1 << 0)
+#endif
+
+/* The device's file pointer after a failed call: not known, so the next read
+ * or write must seek. No real offset reaches it (all are <= INT32_MAX). */
+#define POSITION_UNKNOWN UINT32_MAX
 
 static rapi_session_t *g_session = NULL;
 static pthread_mutex_t g_session_lock = PTHREAD_MUTEX_INITIALIZER;
@@ -151,20 +162,6 @@ static void build_wildcard_path(const char *rapi_dir_path, char *out, size_t out
 }
 
 /* --- error / attribute translation --- */
-
-static int last_error_to_errno(uint32_t last_error)
-{
-	switch (last_error) {
-	case 0x02: return ENOENT;  /* ERROR_FILE_NOT_FOUND */
-	case 0x03: return ENOENT;  /* ERROR_PATH_NOT_FOUND */
-	case 0x05: return EACCES;  /* ERROR_ACCESS_DENIED */
-	case 0x12: return ENOENT;  /* ERROR_NO_MORE_FILES — see file header's flagged assumption for opendir() */
-	case 0x50: return EEXIST;  /* ERROR_FILE_EXISTS (e.g. CeCreateFile pointed at a directory) */
-	default:
-		sr_warning("unmapped RAPI last_error 0x%08x, reporting EIO", last_error);
-		return EIO;
-	}
-}
 
 /* FILETIME (100ns ticks since 1601-01-01) -> Unix time_t. */
 #define FILETIME_UNIX_EPOCH_DIFF_100NS 116444736000000000ULL
@@ -212,38 +209,47 @@ typedef struct {
 	rapi_handle_t find_handle; /* RAPI_INVALID_HANDLE if this directory turned out empty */
 	rapi_find_data_t pending;  /* the next entry to hand to readdir()'s filler */
 	bool has_pending;
+	bool listed; /* the enumeration has been read; a rewind needs a new one */
+	char wildcard[MAX_RAPI_PATH];
 } rapi_dir_handle_t;
+
+/* Starts (or restarts) dh's enumeration. Returns 0 or a negative errno. */
+static int dir_start(rapi_dir_handle_t *dh)
+{
+	uint32_t last_error = 0;
+
+	pthread_mutex_lock(&g_session_lock);
+	if (dh->find_handle != RAPI_INVALID_HANDLE)
+		rapi_op_find_close(g_session, dh->find_handle, NULL);
+	dh->find_handle = rapi_op_find_first_file(g_session, dh->wildcard, &dh->pending,
+		&last_error);
+	pthread_mutex_unlock(&g_session_lock);
+
+	dh->listed = false;
+	dh->has_pending = dh->find_handle != RAPI_INVALID_HANDLE;
+	/* 0x12 is an empty directory: see the file header's flagged assumption. */
+	if (!dh->has_pending && last_error != 0x12)
+		return -fuse_errno_from_last_error(last_error);
+	return 0;
+}
 
 static int rapi_fuse_opendir(const char *path, struct fuse_file_info *fi)
 {
 	char rapi_path[MAX_RAPI_PATH];
 	rapi_path_from_fuse(path, rapi_path, sizeof(rapi_path));
 
-	char wildcard[MAX_RAPI_PATH];
-	build_wildcard_path(rapi_path, wildcard, sizeof(wildcard));
-
 	rapi_dir_handle_t *dh = calloc(1, sizeof(*dh));
 	if (!dh)
 		return -ENOMEM;
 	dh->find_handle = RAPI_INVALID_HANDLE;
+	build_wildcard_path(rapi_path, dh->wildcard, sizeof(dh->wildcard));
 
-	uint32_t last_error = 0;
-	pthread_mutex_lock(&g_session_lock);
-	dh->find_handle = rapi_op_find_first_file(g_session, wildcard, &dh->pending, &last_error);
-	pthread_mutex_unlock(&g_session_lock);
-
-	if (dh->find_handle == RAPI_INVALID_HANDLE) {
-		if (last_error == 0x12) {
-			/* See file header's flagged assumption: treated as "empty
-			 * directory", not an error. */
-			fi->fh = (uint64_t)(uintptr_t)dh;
-			return 0;
-		}
+	int rc = dir_start(dh);
+	if (rc != 0) {
 		free(dh);
-		return -last_error_to_errno(last_error);
+		return rc;
 	}
 
-	dh->has_pending = true;
 	fi->fh = (uint64_t)(uintptr_t)dh;
 	return 0;
 }
@@ -257,6 +263,13 @@ static int rapi_fuse_readdir(const char *path, void *buf, fuse_fill_dir_t filler
 
 	filler(buf, ".", NULL, 0, 0);
 	filler(buf, "..", NULL, 0, 0);
+
+	if (dh->listed) { /* rewinddir() */
+		int rc = dir_start(dh);
+		if (rc != 0)
+			return rc;
+	}
+	dh->listed = true;
 
 	while (dh->has_pending) {
 		const char *name = dh->pending.file_name;
@@ -344,11 +357,64 @@ static int rapi_fuse_getattr(const char *path, struct stat *stbuf, struct fuse_f
 	pthread_mutex_unlock(&g_session_lock);
 
 	if (h == RAPI_INVALID_HANDLE)
-		return -last_error_to_errno(last_error);
+		return -fuse_errno_from_last_error(last_error);
 
 	fill_stat_from_find_data(&fd, stbuf);
 	rapi_find_data_free(&fd);
 	return 0;
+}
+
+/* --- free space and times --- */
+
+/* CeGetStoreInformation describes the built-in object store only. Storage
+ * cards show up as root directories marked temporary. */
+#define RAPI_ATTRIBUTE_TEMPORARY 0x00000100
+
+static int rapi_fuse_statfs(const char *path, struct statvfs *st)
+{
+	memset(st, 0, sizeof(*st));
+	st->f_bsize = st->f_frsize = 1024;
+	st->f_namemax = 255;
+
+	char top[MAX_RAPI_PATH];
+	rapi_path_from_fuse(path, top, sizeof(top));
+	char *end = top[0] ? strchr(top + 1, '\\') : NULL;
+	if (end)
+		*end = '\0';
+
+	sys_store_info_t info;
+	uint32_t last_error = 0;
+	bool card = false;
+
+	pthread_mutex_lock(&g_session_lock);
+	if (strcmp(path, "/") != 0) {
+		uint32_t attrs = rapi_op_get_file_attributes(g_session, top, &last_error);
+		card = attrs != RAPI_INVALID_FILE_SIZE &&
+			(attrs & RAPI_FILE_ATTRIBUTE_DIRECTORY) &&
+			(attrs & RAPI_ATTRIBUTE_TEMPORARY);
+	}
+	sys_status_t status = card ? SYS_OK
+		: rapi_op_get_store_information(g_session, &info, &last_error);
+	pthread_mutex_unlock(&g_session_lock);
+
+	/* All zero reads as "unknown": better than another volume's figure. */
+	if (card || status != SYS_OK)
+		return 0;
+
+	st->f_blocks = info.store_size / 1024;
+	st->f_bfree = st->f_bavail = info.free_size / 1024;
+	return 0;
+}
+
+/* There is no set-file-time call here, so this accepts and changes nothing:
+ * touch and cp -p succeed, and the device keeps its own timestamps. */
+static int rapi_fuse_utimens(const char *path, const struct timespec tv[2],
+	struct fuse_file_info *fi)
+{
+	(void)path;
+	(void)tv;
+	(void)fi;
+	return g_read_write ? 0 : -EROFS;
 }
 
 /* --- file handle --- */
@@ -388,7 +454,7 @@ static int rapi_fuse_open(const char *path, struct fuse_file_info *fi)
 	pthread_mutex_unlock(&g_session_lock);
 
 	if (h == RAPI_INVALID_HANDLE)
-		return -last_error_to_errno(last_error);
+		return -fuse_errno_from_last_error(last_error);
 
 	rapi_file_handle_t *fh = calloc(1, sizeof(*fh));
 	if (!fh) {
@@ -434,7 +500,7 @@ static int rapi_fuse_create(const char *path, mode_t mode, struct fuse_file_info
 	pthread_mutex_unlock(&g_session_lock);
 
 	if (h == RAPI_INVALID_HANDLE)
-		return -last_error_to_errno(last_error);
+		return -fuse_errno_from_last_error(last_error);
 
 	rapi_file_handle_t *fh = calloc(1, sizeof(*fh));
 	if (!fh) {
@@ -470,7 +536,7 @@ static int rapi_fuse_read(const char *path, char *buf, size_t size, off_t offset
 			(int32_t)offset, RAPI_FILE_BEGIN, &last_error);
 		if (new_position == RAPI_INVALID_FILE_SIZE) {
 			pthread_mutex_unlock(&g_session_lock);
-			return -last_error_to_errno(last_error);
+			return -fuse_errno_from_last_error(last_error);
 		}
 		fh->position = new_position;
 	}
@@ -481,8 +547,10 @@ static int rapi_fuse_read(const char *path, char *buf, size_t size, off_t offset
 
 	pthread_mutex_unlock(&g_session_lock);
 
-	if (!ok)
-		return -last_error_to_errno(last_error);
+	if (!ok) {
+		fh->position = POSITION_UNKNOWN;
+		return -fuse_errno_from_last_error(last_error);
+	}
 
 	fh->position += bytes_read;
 	return (int)bytes_read;
@@ -518,7 +586,7 @@ static int rapi_fuse_write(const char *path, const char *buf, size_t size, off_t
 			(int32_t)offset, RAPI_FILE_BEGIN, &last_error);
 		if (new_position == RAPI_INVALID_FILE_SIZE) {
 			pthread_mutex_unlock(&g_session_lock);
-			return -last_error_to_errno(last_error);
+			return -fuse_errno_from_last_error(last_error);
 		}
 		fh->position = new_position;
 	}
@@ -529,8 +597,10 @@ static int rapi_fuse_write(const char *path, const char *buf, size_t size, off_t
 
 	pthread_mutex_unlock(&g_session_lock);
 
-	if (!ok)
-		return -last_error_to_errno(last_error);
+	if (!ok) {
+		fh->position = POSITION_UNKNOWN;
+		return -fuse_errno_from_last_error(last_error);
+	}
 
 	fh->position += bytes_written;
 	return (int)bytes_written;
@@ -573,13 +643,14 @@ static int rapi_fuse_truncate(const char *path, off_t size, struct fuse_file_inf
 	if (opened_here) {
 		if (handle != RAPI_INVALID_HANDLE)
 			rapi_op_close_handle(g_session, handle, NULL);
-	} else if (ok) {
-		((rapi_file_handle_t *)(uintptr_t)fi->fh)->position = (uint32_t)size;
+	} else {
+		((rapi_file_handle_t *)(uintptr_t)fi->fh)->position =
+			ok ? (uint32_t)size : POSITION_UNKNOWN;
 	}
 
 	pthread_mutex_unlock(&g_session_lock);
 
-	return ok ? 0 : -last_error_to_errno(last_error);
+	return ok ? 0 : -fuse_errno_from_last_error(last_error);
 }
 
 static int rapi_fuse_mkdir(const char *path, mode_t mode)
@@ -596,7 +667,7 @@ static int rapi_fuse_mkdir(const char *path, mode_t mode)
 	bool ok = rapi_op_create_directory(g_session, rapi_path, &last_error);
 	pthread_mutex_unlock(&g_session_lock);
 
-	return ok ? 0 : -last_error_to_errno(last_error);
+	return ok ? 0 : -fuse_errno_from_last_error(last_error);
 }
 
 static int rapi_fuse_rmdir(const char *path)
@@ -612,7 +683,7 @@ static int rapi_fuse_rmdir(const char *path)
 	bool ok = rapi_op_remove_directory(g_session, rapi_path, &last_error);
 	pthread_mutex_unlock(&g_session_lock);
 
-	return ok ? 0 : -last_error_to_errno(last_error);
+	return ok ? 0 : -fuse_errno_from_last_error(last_error);
 }
 
 static int rapi_fuse_unlink(const char *path)
@@ -628,26 +699,27 @@ static int rapi_fuse_unlink(const char *path)
 	bool ok = rapi_op_delete_file(g_session, rapi_path, &last_error);
 	pthread_mutex_unlock(&g_session_lock);
 
-	return ok ? 0 : -last_error_to_errno(last_error);
+	return ok ? 0 : -fuse_errno_from_last_error(last_error);
 }
 
 static int rapi_fuse_rename(const char *from, const char *to, unsigned int flags)
 {
 	if (!g_read_write)
 		return -EROFS;
-	if (flags != 0)
-		return -EINVAL; /* RENAME_NOREPLACE/RENAME_EXCHANGE have no CeMoveFile equivalent */
+	if (flags & ~(unsigned int)RENAME_NOREPLACE)
+		return -EINVAL; /* RENAME_EXCHANGE has no CeMoveFile equivalent */
 
 	char rapi_from[MAX_RAPI_PATH], rapi_to[MAX_RAPI_PATH];
 	rapi_path_from_fuse(from, rapi_from, sizeof(rapi_from));
 	rapi_path_from_fuse(to, rapi_to, sizeof(rapi_to));
 
-	uint32_t last_error = 0;
+	/* Held across every step, so nothing sees a half-done replacement. */
 	pthread_mutex_lock(&g_session_lock);
-	bool ok = rapi_op_move_file(g_session, rapi_from, rapi_to, &last_error);
+	int rc = fuse_rename_on_device(g_session, rapi_from, rapi_to,
+		(flags & RENAME_NOREPLACE) != 0);
 	pthread_mutex_unlock(&g_session_lock);
 
-	return ok ? 0 : -last_error_to_errno(last_error);
+	return rc;
 }
 
 /* CeSetFileAttributes replaces the whole bitmask (see file_ops.h), so this
@@ -672,7 +744,7 @@ static int rapi_fuse_chmod(const char *path, mode_t mode, struct fuse_file_info 
 	uint32_t current = rapi_op_get_file_attributes(g_session, rapi_path, &last_error);
 	if (current == RAPI_INVALID_FILE_SIZE) {
 		pthread_mutex_unlock(&g_session_lock);
-		return -last_error_to_errno(last_error);
+		return -fuse_errno_from_last_error(last_error);
 	}
 
 	uint32_t updated = (mode & S_IWUSR) ? (current & ~RAPI_FILE_ATTRIBUTE_READONLY)
@@ -682,7 +754,7 @@ static int rapi_fuse_chmod(const char *path, mode_t mode, struct fuse_file_info 
 
 	pthread_mutex_unlock(&g_session_lock);
 
-	return ok ? 0 : -last_error_to_errno(last_error);
+	return ok ? 0 : -fuse_errno_from_last_error(last_error);
 }
 
 /* --- entry point --- */
@@ -833,6 +905,7 @@ int main(int argc, char **argv)
 	struct fuse_operations ops;
 	memset(&ops, 0, sizeof(ops));
 	ops.getattr    = rapi_fuse_getattr;
+	ops.statfs     = rapi_fuse_statfs;
 	ops.opendir    = rapi_fuse_opendir;
 	ops.readdir    = rapi_fuse_readdir;
 	ops.releasedir = rapi_fuse_releasedir;
@@ -848,6 +921,7 @@ int main(int argc, char **argv)
 		ops.unlink   = rapi_fuse_unlink;
 		ops.rename   = rapi_fuse_rename;
 		ops.chmod    = rapi_fuse_chmod;
+		ops.utimens  = rapi_fuse_utimens;
 	}
 
 	sr_info("mounting %s at %s (%s)", device_ip, mountpoint, g_read_write ? "read-write" : "read-only");

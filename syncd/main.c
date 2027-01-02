@@ -161,6 +161,7 @@
 #include "device_ops.h"
 #include "operations.h"
 #include "session_service.h"
+#include "companion_server.h"
 #include "sync_service.h"
 #include "../support/version_flag.h"
 
@@ -450,6 +451,9 @@ static void directory_state_hook(const device_session_info_t *info)
 		info->connection ? info->connection->remote_ip : NULL);
 	if (info->state == DEVICE_SESSION_CLOSING || info->state == DEVICE_SESSION_CLOSED)
 		operations_session_gone(info->label);
+	companion_server_device_state(info->label, device_session_state_name(info->state),
+		info->profile ? info->profile->name : NULL, info->connection ? info->connection->local_ip : NULL,
+		info->connection ? info->connection->remote_ip : NULL);
 	/* sync engine: automatic run on "ready", cancel on "closing" */
 	sync_service_device_state(info->label, device_session_state_name(info->state),
 		info->profile ? info->profile->name : NULL);
@@ -496,11 +500,13 @@ static void start_api_services(bool daemon)
 	sync_service_start(g_profile_dir, g_config_path);
 	device_api_start(g_profile_dir);
 	device_ops_start(g_profile_dir, g_config_path);
+	companion_server_start(syncd_api_runtime_api(), g_config_path, g_profile_dir);
 }
 
 /* Before syncd_api_runtime_stop(). */
 static void stop_api_services(void)
 {
+	companion_server_stop();
 	operations_stop();
 	sync_service_stop();
 	session_service_stop();

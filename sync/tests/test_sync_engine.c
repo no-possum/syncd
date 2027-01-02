@@ -15,8 +15,11 @@
 
 #include "../../pim/tests/record_builder.h"
 #include "../../rra/replication/rra_file_object.h"
+#include "../file_mirror.h"
 #include "../sync_engine.h"
 
+#include <sys/fsuid.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 static const rra_write_policy_t GATE_ALL = { true, true, true };
@@ -838,8 +841,528 @@ static void test_partnership_emptied(void)
 	syncd_store_close(store);
 }
 
+/* ---------------- live mode ---------------- */
+
+#define LIVE_NEW_ID 0x0f003000u
+
+/* runs on the fake device's thread, mid-session */
+static void device_acts(void *fwd, char what)
+{
+	fwd_t *d = fwd;
+	uint32_t id = LIVE_NEW_ID, bio = 0x0f001d76;
+	switch (what) {
+	case 'c': /* create */
+		add_file(d, id, "NEW.TXT", "made while docked", true);
+		fd_send_notify_ids(d->cmd_fd, RRA_NOTIFY_UPDATE, FWD_FILE_TYPE, 1, &id, 1, false);
+		break;
+	case 'e': /* one edit, two notices, as seen on the hardware */
+		set_file(d, bio, "BIO.TXT", "edited once");
+		fd_send_notify_ids(d->cmd_fd, RRA_NOTIFY_UPDATE, FWD_FILE_TYPE, 1, &bio, 1, false);
+		fd_send_notify_ids(d->cmd_fd, RRA_NOTIFY_UPDATE, FWD_FILE_TYPE, 1, &bio, 1, false);
+		break;
+	case 'r': /* an edit that is announced again while it is fetched */
+		set_file(d, bio, "BIO.TXT", "edited twice");
+		d->renotify_on_get = true;
+		fd_send_notify_ids(d->cmd_fd, RRA_NOTIFY_UPDATE, FWD_FILE_TYPE, 1, &bio, 1, false);
+		break;
+	case 'd':
+		fwd_remove(d, id);
+		fd_send_notify_ids(d->cmd_fd, RRA_NOTIFY_UPDATE, FWD_FILE_TYPE, 0, &id, 1, false);
+		break;
+	}
+}
+
+typedef struct {
+	fwd_t *dev;
+	syncd_store_t *store;
+	int wake[2];
+	unsigned bits;
+	int caught_up, batches, step;
+	int64_t asked; /* when the last change was made */
+} live_t;
+
+static int64_t test_ms(void)
+{
+	struct timespec ts;
+	clock_gettime(CLOCK_MONOTONIC, &ts);
+	return (int64_t)ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
+}
+
+static void act(live_t *l, char what)
+{
+	l->asked = test_ms();
+	assert(write(l->dev->ctl[1], &what, 1) == 1);
+}
+
+static unsigned live_take(void *ctx)
+{
+	live_t *l = ctx;
+	char b;
+	assert(read(l->wake[0], &b, 1) == 1);
+	unsigned bits = l->bits;
+	l->bits = 0;
+	return bits;
+}
+
+static void live_caught_up(void *ctx, const sync_engine_report_t *r)
+{
+	live_t *l = ctx;
+	l->caught_up++;
+	assert(strcmp(r->result, "ok") == 0 && r->streams[SYNC_STREAM_FILES].acked == 3);
+	act(l, 'c');
+}
+
+static bool live_begin(void *ctx)
+{
+	(void)ctx;
+	return true;
+}
+
+static void live_end(void *ctx, const sync_engine_report_t *r)
+{
+	live_t *l = ctx;
+	assert(r && strcmp(r->result, "ok") == 0);
+	const sync_engine_stream_report_t *s = &r->streams[SYNC_STREAM_FILES];
+	store_item_info_t info;
+	l->batches++;
+	switch (l->step++) {
+	case 0:
+		assert(s->fetched == 1 && s->created == 1 && s->acked == 1 && s->removed == 0);
+		assert(test_ms() - l->asked >= 400 && r->live_latency_ms >= 400); /* device notices wait */
+		act(l, 'e');
+		break;
+	case 1: /* the duplicate notice costs nothing */
+		assert(s->fetched == 1 && s->updated == 1 && s->acked == 1);
+		assert(find_path(l->store, "BIO.TXT", &info));
+		expect_content(l->store, info.uid, "edited once");
+		act(l, 'r');
+		break;
+	case 2: /* announced again during the fetch: stored, but not acknowledged */
+		assert(s->fetched == 1 && s->updated == 1 && s->acked == 0 && s->ack_withheld == 1);
+		assert(fwd_find(l->dev, 0x0f001d76)->changed);
+		break; /* ... and the next batch comes by itself */
+	case 3:
+		assert(s->fetched == 1 && s->unchanged == 1 && s->acked == 1);
+		assert(!fwd_find(l->dev, 0x0f001d76)->changed);
+		act(l, 'd');
+		break;
+	case 4: /* an explicit deletion; then the host writes */
+		assert(s->removed == 1 && s->fetched == 0 && !find_path(l->store, "NEW.TXT", &info));
+		host_put_file(l->store, NULL, "HOST.TXT", "from the host", &info);
+		l->bits = SYNC_LIVE_HOST;
+		l->asked = test_ms();
+		assert(write(l->wake[1], "w", 1) == 1);
+		break;
+	case 5:
+		assert(s->pushed_created == 1 && s->removed == 0 && l->dev->puts_new == 1);
+		assert(test_ms() - l->asked < 350); /* a host write does not wait for the device's quiet period */
+		act(l, 'X'); /* undocked */
+		break;
+	default:
+		assert(!"a batch nobody caused: an echo loop");
+	}
+}
+
+static void test_live(void)
+{
+	fwd_t dev;
+	device_like_hardware(&dev);
+	dev.have_ctl = true;
+	dev.on_ctl = device_acts;
+	assert(pipe(dev.ctl) == 0);
+	syncd_store_t *store = fresh_store();
+	live_t l = { .dev = &dev, .store = store };
+	assert(pipe(l.wake) == 0);
+	runner_t run = { .dev = &dev, .gate = &GATE_ALL };
+	sync_live_hooks_t h = { .wake_fd = l.wake[0], .take = live_take, .caught_up = live_caught_up,
+		.batch_begin = live_begin, .batch_end = live_end, .ctx = &l, .quiet_ms = 400, .host_quiet_ms = 40,
+		.max_wait_ms = 2000 };
+	sync_engine_options_t o;
+	options(&o, store);
+	o.write.allow_put = o.write.allow_delete = true;
+	o.live = &h;
+	sync_engine_report_t rep;
+	assert(sync_engine_run(pair_run, &run, &o, &rep) == RRA_OK);
+	assert(l.caught_up == 1 && l.batches == 6 && rep.live_end == SYNC_LIVE_LINK && run.runs == 1);
+	assert(dev.forbidden == 0);
+	syncd_store_close(store);
+	fwd_free(&dev);
+	close(dev.ctl[0]);
+	close(dev.ctl[1]);
+	close(l.wake[0]);
+	close(l.wake[1]);
+}
+
+/* Unknown on hardware: does an acknowledgement raise a notice? If it does, the
+ * fetch-and-acknowledge cycle must end by itself. */
+static void loop_end(void *ctx, const sync_engine_report_t *r)
+{
+	live_t *l = ctx;
+	assert(r && strcmp(r->result, "ok") == 0);
+	l->batches++;
+}
+
+static void loop_caught_up(void *ctx, const sync_engine_report_t *r)
+{
+	(void)r;
+	((live_t *)ctx)->caught_up++;
+}
+
+static volatile sig_atomic_t g_stop;
+
+static void *stop_later(void *arg)
+{
+	live_t *l = arg;
+	usleep(900 * 1000);
+	g_stop = 1;
+	assert(write(l->wake[1], "s", 1) == 1);
+	return NULL;
+}
+
+static void test_live_ack_notice(void)
+{
+	fwd_t dev;
+	device_like_hardware(&dev);
+	dev.notify_on_ack = true;
+	syncd_store_t *store = fresh_store();
+	live_t l = { .dev = &dev, .store = store };
+	assert(pipe(l.wake) == 0);
+	runner_t run = { .dev = &dev, .gate = &GATE_ALL };
+	sync_live_hooks_t h = { .wake_fd = l.wake[0], .take = live_take, .caught_up = loop_caught_up,
+		.batch_begin = live_begin, .batch_end = loop_end, .ctx = &l, .quiet_ms = 50, .max_wait_ms = 200 };
+	sync_engine_options_t o;
+	options(&o, store);
+	o.live = &h;
+	o.cancel = &g_stop;
+	pthread_t t;
+	assert(pthread_create(&t, NULL, stop_later, &l) == 0);
+	sync_engine_report_t rep;
+	assert(sync_engine_run(pair_run, &run, &o, &rep) == RRA_OK);
+	pthread_join(t, NULL);
+	assert(rep.live_end == SYNC_LIVE_STOPPED && l.batches == 3 && dev.acks == 9);
+	syncd_store_close(store);
+	fwd_free(&dev);
+	close(l.wake[0]);
+	close(l.wake[1]);
+}
+
+/* ---- the host folder ---- */
+
+typedef struct {
+	file_mirror_config_t cfg;
+	file_mirror_report_t in, out;
+	char dir[200], state[200];
+	uint64_t seen;
+} folder_t;
+
+static bool folder_import(void *ctx)
+{
+	folder_t *f = ctx;
+	f->seen = file_mirror_signature(&f->cfg);
+	file_mirror_import(&f->cfg, &f->in);
+	return f->in.host_new || f->in.host_changed || f->in.host_deleted;
+}
+
+static void folder_export(void *ctx, sync_engine_report_t *r)
+{
+	folder_t *f = ctx;
+	(void)r;
+	file_mirror_export(&f->cfg, &f->out);
+	f->seen = file_mirror_signature(&f->cfg);
+}
+
+static bool folder_changed(void *ctx)
+{
+	folder_t *f = ctx;
+	uint64_t now = file_mirror_signature(&f->cfg);
+	bool changed = now != f->seen;
+	f->seen = now;
+	return changed;
+}
+
+static void folder_init(folder_t *f, syncd_store_t *store, sync_folder_hooks_t *h)
+{
+	memset(f, 0, sizeof(*f));
+	snprintf(f->dir, sizeof(f->dir), "%s.home/nada", g_root);
+	snprintf(f->state, sizeof(f->state), "%s.mirror", g_root);
+	f->cfg = (file_mirror_config_t){ .store = store, .device_key = "nada", .device_name = "nada", .folder = f->dir,
+		.uid = geteuid(), .gid = getegid(), .user = "me", .state_path = f->state };
+	*h = (sync_folder_hooks_t){ .ctx = f, .import = folder_import, .export = folder_export,
+		.changed = folder_changed, .poll_ms = 30 };
+}
+
+static const char *at(const folder_t *f, const char *rel)
+{
+	static char path[4][400];
+	static int i;
+	i = (i + 1) % 4;
+	snprintf(path[i], sizeof(path[i]), "%s/%s", f->dir, rel);
+	return path[i];
+}
+
+static void spit(const char *path, const char *text)
+{
+	FILE *fp = fopen(path, "w");
+	assert(fp && fputs(text, fp) >= 0 && fclose(fp) == 0);
+}
+
+static bool holds(const char *path, const char *text)
+{
+	char buf[256] = "";
+	FILE *fp = fopen(path, "r");
+	if (!fp)
+		return false;
+	size_t n = fread(buf, 1, sizeof(buf) - 1, fp);
+	fclose(fp);
+	return n == strlen(text) && !memcmp(buf, text, n);
+}
+
+static void folder_run(runner_t *run, sync_engine_options_t *o, sync_engine_report_t *rep)
+{
+	assert(sync_engine_run(pair_run, run, o, rep) == RRA_OK);
+	assert(!strcmp(rep->result, "ok"));
+}
+
+static void test_folder(void)
+{
+	static fwd_t dev;
+	device_like_hardware(&dev);
+	syncd_store_t *store = fresh_store();
+	runner_t run = { .dev = &dev, .gate = &GATE_ALL };
+	sync_engine_options_t o;
+	options(&o, store);
+	folder_t f;
+	sync_folder_hooks_t h;
+	folder_init(&f, store, &h);
+	o.folder = &h;
+	sync_engine_report_t rep;
+	char buf[128];
+	store_item_info_t it;
+
+	/* device files appear */
+	folder_run(&run, &o, &rep);
+	assert(!f.out.paused && f.out.written == 3 && holds(at(&f, "BIO.TXT"), "hello from the device"));
+
+	/* a second run moves nothing */
+	size_t gets = dev.gets;
+	folder_run(&run, &o, &rep);
+	assert(dev.gets == gets && !dev.puts_new && f.in.host_new == 0 && f.in.host_changed == 0 && f.out.written == 0);
+
+	/* push off: host changes are recorded and stay put */
+	spit(at(&f, "NOTE.TXT"), "written on the host");
+	spit(at(&f, "BIO.TXT"), "edited on the host");
+	assert(unlink(at(&f, "CAPT0000.BMP")) == 0);
+	folder_run(&run, &o, &rep);
+	assert(f.in.host_new == 1 && f.in.host_changed == 1 && f.in.host_deleted == 1);
+	assert(!dev.puts_new && !dev.deletes && fwd_find(&dev, 0x0f001f45));
+	assert(!strcmp(dev_content(&dev, 0x0f001d76, buf, sizeof(buf), NULL, 0), "hello from the device"));
+	assert(holds(at(&f, "BIO.TXT"), "edited on the host") && access(at(&f, "CAPT0000.BMP"), F_OK) != 0);
+
+	/* push on, deletes off */
+	o.write.allow_put = true;
+	folder_run(&run, &o, &rep);
+	assert(dev.puts_new == 1 && !dev.deletes);
+	assert(!strcmp(dev_content(&dev, 0x0f001d76, buf, sizeof(buf), NULL, 0), "edited on the host"));
+	o.write.allow_delete = true;
+	folder_run(&run, &o, &rep);
+	assert(dev.deletes == 1 && !fwd_find(&dev, 0x0f001f45));
+	size_t puts = dev.puts_new;
+	gets = dev.gets;
+	folder_run(&run, &o, &rep);
+	assert(dev.puts_new == puts && dev.deletes == 1 && f.out.written == 0 && f.out.removed == 0);
+
+	/* device edit, and a new file in a directory */
+	set_file(&dev, 0x0f001d76, "BIO.TXT", "edited on the device");
+	add_file(&dev, 0x0f003000, "sub\\deep.txt", "deep", true);
+	folder_run(&run, &o, &rep);
+	assert(holds(at(&f, "BIO.TXT"), "edited on the device") && holds(at(&f, "sub/deep.txt"), "deep"));
+	puts = dev.puts_new;
+	folder_run(&run, &o, &rep);
+	assert(dev.puts_new == puts && f.in.host_new == 0); /* "sub" is not sent back as a new object */
+
+	/* changed on both sides: the device wins, the folder's version is kept */
+	spit(at(&f, "BIO.TXT"), "host side");
+	set_file(&dev, 0x0f001d76, "BIO.TXT", "device side");
+	folder_run(&run, &o, &rep);
+	assert(holds(at(&f, "BIO.TXT"), "device side") && holds(at(&f, "BIO.TXT.syncd-conflict"), "host side"));
+
+	/* skipped: links, hidden and temporary files, names the device cannot hold, a case twin */
+	assert(symlink("/etc/passwd", at(&f, "link.txt")) == 0);
+	spit(at(&f, ".hidden"), "x");
+	spit(at(&f, "draft.tmp"), "x");
+	spit(at(&f, "what?.txt"), "x");
+	spit(at(&f, "bio.txt"), "other case");
+	puts = dev.puts_new;
+	folder_run(&run, &o, &rep);
+	assert(dev.puts_new == puts && f.in.host_new == 0 && f.in.host_deleted == 0 && f.in.skipped == 2);
+	assert(strstr(f.in.problems, "upper/lower case"));
+	assert(unlink(at(&f, "link.txt")) == 0 && unlink(at(&f, "what?.txt")) == 0 && unlink(at(&f, "bio.txt")) == 0);
+
+	/* a case-only rename must not delete the device's file */
+	size_t deletes = dev.deletes;
+	assert(rename(at(&f, "NOTE.TXT"), at(&f, "note.txt")) == 0);
+	folder_run(&run, &o, &rep);
+	assert(dev.deletes == deletes && f.in.host_deleted == 0);
+	assert(rename(at(&f, "note.txt"), at(&f, "NOTE.TXT")) == 0);
+
+	/* the folder renamed away, then an empty stand-in: nothing is deleted or written */
+	char away[256];
+	snprintf(away, sizeof(away), "%s.away", f.dir);
+	assert(rename(f.dir, away) == 0);
+	folder_run(&run, &o, &rep);
+	assert(f.in.paused && f.out.paused && dev.deletes == deletes && access(f.dir, F_OK) != 0);
+	assert(mkdir(f.dir, 0755) == 0);
+	folder_run(&run, &o, &rep);
+	assert(f.in.paused && dev.deletes == deletes && access(at(&f, "BIO.TXT"), F_OK) != 0);
+	assert(rmdir(f.dir) == 0 && rename(away, f.dir) == 0);
+	folder_run(&run, &o, &rep);
+	assert(!f.in.paused && f.in.host_deleted == 0);
+
+	/* everything removed but the folder itself is still ours: unexpectedly empty */
+	assert(unlink(at(&f, "BIO.TXT")) == 0 && unlink(at(&f, "NOTE.TXT")) == 0 && unlink(at(&f, "CAPT0001.BMP")) == 0 &&
+		unlink(at(&f, "sub/deep.txt")) == 0 && rmdir(at(&f, "sub")) == 0);
+	assert(unlink(at(&f, "BIO.TXT.syncd-conflict")) == 0 && unlink(at(&f, ".hidden")) == 0 &&
+		unlink(at(&f, "draft.tmp")) == 0);
+	folder_run(&run, &o, &rep);
+	assert(f.in.paused && dev.deletes == deletes && find_path(store, "BIO.TXT", &it));
+	spit(at(&f, "NEW.TXT"), "meant it");
+	folder_run(&run, &o, &rep);
+	assert(!f.in.paused && f.in.host_deleted >= 3 && dev.deletes >= deletes + 3);
+
+	/* deletion and rename on the device reach the folder */
+	add_file(&dev, 0x0f003100, "gone.txt", "soon", true);
+	folder_run(&run, &o, &rep);
+	assert(holds(at(&f, "gone.txt"), "soon"));
+	set_file(&dev, 0x0f003100, "renamed.txt", "soon");
+	folder_run(&run, &o, &rep);
+	assert(access(at(&f, "gone.txt"), F_OK) != 0 && holds(at(&f, "renamed.txt"), "soon"));
+	fwd_remove(&dev, 0x0f003100);
+	folder_run(&run, &o, &rep);
+	assert(access(at(&f, "renamed.txt"), F_OK) != 0);
+
+	assert(dev.forbidden == 0);
+	syncd_store_close(store);
+	fwd_free(&dev);
+}
+
+/* As root: the folder belongs to, and is accessed as, another user. */
+static void test_folder_user(void)
+{
+	if (geteuid() != 0)
+		return;
+	static fwd_t dev;
+	device_like_hardware(&dev);
+	syncd_store_t *store = fresh_store();
+	runner_t run = { .dev = &dev, .gate = &GATE_ALL };
+	sync_engine_options_t o;
+	options(&o, store);
+	folder_t f;
+	sync_folder_hooks_t h;
+	folder_init(&f, store, &h);
+	f.cfg.uid = 65534;
+	f.cfg.gid = 65534;
+	f.cfg.user = "nobody";
+	o.folder = &h;
+	char home[200];
+	snprintf(home, sizeof(home), "%s.home", g_root);
+	assert(mkdir(home, 0700) == 0 && chown(home, 65534, 65534) == 0);
+	sync_engine_report_t rep;
+	folder_run(&run, &o, &rep);
+	struct stat st;
+	assert(f.out.written == 3 && stat(at(&f, "BIO.TXT"), &st) == 0 && st.st_uid == 65534 && st.st_gid == 65534);
+	assert(geteuid() == 0 && setfsuid((uid_t)-1) == 0);
+	/* a folder that user may not enter is not touched with root's powers */
+	assert(chown(home, 0, 0) == 0);
+	folder_run(&run, &o, &rep);
+	assert(f.in.paused && f.out.paused);
+	syncd_store_close(store);
+	fwd_free(&dev);
+}
+
+/* The files stream on a held session: folder changes wake it, both directions. */
+static folder_t g_live_folder;
+
+static void folder_live_end(void *ctx, const sync_engine_report_t *r)
+{
+	live_t *l = ctx;
+	assert(r && !strcmp(r->result, "ok"));
+	const sync_engine_stream_report_t *s = &r->streams[SYNC_STREAM_FILES];
+	l->batches++;
+	switch (l->step++) {
+	case 0: /* the device's new file */
+		assert(s->created == 1);
+		break;
+	case 1: /* the file dropped into the folder */
+		assert(s->pushed_created == 1 && l->dev->puts_new == 1);
+		act(l, 'X');
+		break;
+	default:
+		assert(!"an echo loop");
+	}
+}
+
+static void *folder_drop(void *arg)
+{
+	usleep(1200 * 1000);
+	spit(at(&g_live_folder, "LIVE.TXT"), "dropped in while docked");
+	(void)arg;
+	return NULL;
+}
+
+static void test_folder_live(void)
+{
+	static fwd_t dev;
+	device_like_hardware(&dev);
+	dev.have_ctl = true;
+	dev.on_ctl = device_acts;
+	assert(pipe(dev.ctl) == 0);
+	syncd_store_t *store = fresh_store();
+	live_t l = { .dev = &dev, .store = store };
+	assert(pipe(l.wake) == 0);
+	runner_t run = { .dev = &dev, .gate = &GATE_ALL };
+	sync_live_hooks_t live = { .wake_fd = l.wake[0], .take = live_take, .caught_up = live_caught_up,
+		.batch_begin = live_begin, .batch_end = folder_live_end, .ctx = &l, .quiet_ms = 100, .host_quiet_ms = 40,
+		.max_wait_ms = 2000 };
+	sync_engine_options_t o;
+	options(&o, store);
+	o.write.allow_put = o.write.allow_delete = true;
+	o.live = &live;
+	sync_folder_hooks_t h;
+	folder_init(&g_live_folder, store, &h);
+	o.folder = &h;
+	sync_engine_report_t rep;
+	pthread_t t;
+	assert(pthread_create(&t, NULL, folder_drop, NULL) == 0);
+	assert(sync_engine_run(pair_run, &run, &o, &rep) == RRA_OK);
+	pthread_join(t, NULL);
+	assert(l.batches == 2 && rep.live_end == SYNC_LIVE_LINK && !dev.forbidden);
+	assert(access(at(&g_live_folder, "NEW.TXT"), F_OK) == 0); /* the device's live create reached the folder */
+	syncd_store_close(store);
+	fwd_free(&dev);
+}
+
+static void test_folder_resolve(void)
+{
+	char out[256], why[200];
+	assert(file_mirror_resolve("~/J", NULL, "nada", "/home/e", out, sizeof(out), why, sizeof(why)) &&
+		!strcmp(out, "/home/e/J/nada"));
+	assert(file_mirror_resolve("J", "", "nada", "/home/e", out, sizeof(out), why, sizeof(why)) &&
+		!strcmp(out, "/home/e/J/nada"));
+	assert(file_mirror_resolve("/srv/x", NULL, "nada", "/home/e", out, sizeof(out), why, sizeof(why)) &&
+		!strcmp(out, "/srv/x/nada"));
+	assert(file_mirror_resolve("", "/srv/own", "nada", "/home/e", out, sizeof(out), why, sizeof(why)) &&
+		!strcmp(out, "/srv/own"));
+	assert(!file_mirror_resolve("", "", "nada", "/home/e", out, sizeof(out), why, sizeof(why)) && !why[0]);
+	assert(!file_mirror_resolve("~bob/x", NULL, "nada", "/home/e", out, sizeof(out), why, sizeof(why)) && why[0]);
+	assert(!file_mirror_resolve("/srv", NULL, "..", "/home/e", out, sizeof(out), why, sizeof(why)) && why[0]);
+}
+
 int main(void)
 {
+	test_folder_resolve();
+	test_folder();
+	test_folder_user();
+	test_folder_live();
 	test_codec();
 	test_first_sync_and_ack();
 	test_read_only();
@@ -851,6 +1374,8 @@ int main(void)
 	test_conflicts();
 	test_no_ack_without_store();
 	test_safety();
+	test_live();
+	test_live_ack_notice();
 	char cmd[200];
 	snprintf(cmd, sizeof(cmd), "rm -rf /tmp/test_sync_engine.%d.*", (int)getpid());
 	if (system(cmd) != 0)

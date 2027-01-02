@@ -127,4 +127,9 @@ bool syncd_api_write_device(syncd_api_t *api, const char *device, struct sjson_o
  * emits store.changed for the collection with its current sequence number. */
 void syncd_api_notify_store_changed(syncd_api_t *api, int64_t collection);
 
+/* One in-process observer of store.changed (live sync waking on host writes).
+ * Called on the thread that made the change; it must not block. NULL removes it. */
+typedef void (*syncd_api_store_observer_fn)(void *ctx, const char *device_key);
+void syncd_api_set_store_observer(syncd_api_t *api, syncd_api_store_observer_fn fn, void *ctx);
+
 #endif /* SYNCD_API_CORE_H */

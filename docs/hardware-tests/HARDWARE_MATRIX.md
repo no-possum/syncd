@@ -21,9 +21,9 @@ automated tests against simulated devices at most.
 |---|---|---|---|
 | A | HP Jornada 720, Windows CE 3.0 (build 126), US English, no password, USB cradle (`ipaq` driver, `/dev/ttyUSB0`) | Raspberry Pi 5, Debian 13 (64-bit), pppd 2.5.2, Docker installed | the only pair used so far |
 
-The output of 2026-12-24 is kept in [logs/2026-12-24-first-1.0-run.txt](logs/2026-12-24-first-1.0-run.txt) and
-[logs/2026-12-24-second-1.0-run.txt](logs/2026-12-24-second-1.0-run.txt), with the later tests of that day in
-[logs/2026-12-24-release-tests.txt](logs/2026-12-24-release-tests.txt).
+The output of 2026-12-24 is kept in logs/2026-12-24-first-1.0-run.txt and
+logs/2026-12-24-second-1.0-run.txt, with the later tests of that day in
+logs/2026-12-24-release-tests.txt.
 
 Early notes name a Jornada 728. Every recorded run was on a 720.
 
@@ -134,11 +134,11 @@ Early notes name a Jornada 728. Every recorded run was on a 720.
 | Setting the clock; writing database records | **not run** | | |
 | Changing partnerships through the API | **not run** | | |
 
-The checklist is [API_DEVICE_HARDWARE_TEST.md](API_DEVICE_HARDWARE_TEST.md).
+The checklist is API_DEVICE_HARDWARE_TEST.md.
 
 ## Adding a result
 
-Run the matching checklist ([README.md](README.md)), then change the row: result, date, equipment id if it is not A, and
+Run the matching checklist (README.md), then change the row: result, date, equipment id if it is not A, and
 the record. Keep the output with the project, for example `docs/hardware-tests/logs/<date>-<topic>.txt`, after
 removing personal data, and change the record to *output*. Then update [../KNOWN_LIMITATIONS.md](../KNOWN_LIMITATIONS.md)
 and [../SYNCE_COMPATIBILITY.md](../SYNCE_COMPATIBILITY.md).

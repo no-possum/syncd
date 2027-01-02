@@ -1,0 +1,31 @@
+Source: syncd
+Section: utils
+Priority: optional
+Maintainer: The Syncd Authors <elishawedlake@gmail.com>
+Build-Depends: debhelper-compat (= 13), cmake, pkgconf, libfuse3-dev, libsqlite3-dev
+Standards-Version: 4.6.2
+Homepage: https://github.com/no-possum/syncd
+Rules-Requires-Root: no
+
+Package: syncd
+Architecture: linux-any
+Depends: ${shlibs:Depends}, ${misc:Depends}, ppp, fuse3, tzdata, passwd
+Recommends: nftables, iptables, udev
+Description: sync daemon for Windows CE and Windows Mobile devices
+ Connects to a cradled device, synchronises files, contacts, appointments
+ and tasks, mounts its file system, shares the host's network with it and
+ serves the synchronised data over CalDAV and CardDAV.
+
+Package: libsyncd-client-dev
+Section: libdevel
+Architecture: linux-any
+Depends: ${misc:Depends}
+Description: client library for the syncd API
+ Header, static library, pkg-config file and examples for programs that
+ talk to syncd over its local socket.
+
+Package: syncd-diagnostics
+Architecture: linux-any
+Depends: ${shlibs:Depends}, ${misc:Depends}
+Description: troubleshooting tools for syncd
+ The rapi-*, rra-* and related command line tools.

@@ -224,7 +224,12 @@ static bool m_cli_run(void *ctx, const sjson_value_t *params, api_role_t role, s
 	child_argv[n] = NULL;
 	char api_env[300] = "SYNCD_API_SOCKET=";
 	syncd_api_runtime_socket_path(api_env + strlen(api_env), sizeof(api_env) - strlen(api_env));
-	char *child_env[] = {(char *)"PATH=/usr/sbin:/usr/bin:/sbin:/bin", (char *)"LANG=C.UTF-8", api_env, NULL};
+	char who_env[40] = "SYNCD_CALLER_UID=0";
+	syncd_api_caller_t caller;
+	if (syncd_api_current_caller(&caller))
+		snprintf(who_env, sizeof(who_env), "SYNCD_CALLER_UID=%lu", (unsigned long)caller.uid);
+	char *child_env[] = {(char *)"PATH=/usr/sbin:/usr/bin:/sbin:/bin", (char *)"LANG=C.UTF-8", api_env, who_env,
+		NULL};
 
 	int po[2], pe[2];
 	if (pipe2(po, O_CLOEXEC) != 0)

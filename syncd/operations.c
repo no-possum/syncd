@@ -451,6 +451,11 @@ bool operations_submit(const operation_request_t *r, char id[OPERATION_ID_SIZE],
 	return ok;
 }
 
+uid_t operation_uid(const operation_t *op)
+{
+	return op ? op->uid : 0; /* set once, before the worker starts */
+}
+
 bool operation_cancelled(operation_t *op)
 {
 	pthread_mutex_lock(&g_lock);

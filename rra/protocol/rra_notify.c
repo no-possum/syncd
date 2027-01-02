@@ -110,6 +110,8 @@ static rra_type_inventory_t *slot_for(rra_inventory_t *inv, uint32_t type_id)
 
 static rra_status_t set_state(rra_inventory_t *inv, rra_type_inventory_t *t, uint32_t id, rra_id_state_t state)
 {
+	if (inv->on_id)
+		inv->on_id(inv->on_id_ctx, t->type_id, id, state);
 	for (size_t i = 0; i < t->count; i++) {
 		if (t->entries[i].id == id) {
 			t->entries[i].state = state;

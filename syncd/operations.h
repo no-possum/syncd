@@ -34,6 +34,7 @@
 #include "../api/sjson.h"
 
 #include <stdbool.h>
+#include <sys/types.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -92,6 +93,8 @@ bool operations_submit(const operation_request_t *request, char id[OPERATION_ID_
 
 /* For the operation function: */
 bool operation_cancelled(operation_t *op);
+/* Who asked for it (0 also when the daemon started it). */
+uid_t operation_uid(const operation_t *op);
 /* From here on the operation can no longer be cancelled. false when a cancel
  * request got in first: the caller must stop instead. */
 bool operation_commit(operation_t *op);

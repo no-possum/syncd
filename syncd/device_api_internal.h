@@ -67,7 +67,7 @@ typedef struct dev_method {
 } dev_method_t;
 
 extern const dev_method_t dev_file_methods[], dev_registry_methods[], dev_database_methods[], dev_system_methods[],
-	dev_partnership_methods[]; /* each ends with name NULL */
+	dev_partnership_methods[], dev_companion_methods[]; /* each ends with name NULL */
 
 const char *dev_profile_dir(void);
 

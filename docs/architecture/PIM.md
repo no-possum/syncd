@@ -110,6 +110,6 @@ time is the device's wall clock. A `TZID` that cannot be resolved is refused, no
 `rra-write <ip> pim-selftest --allow-write --allow-delete --stream Contact` (then `Appointment` and `Task`) creates one
 scratch record, reads it back, updates it, compares, and deletes it. It touches only that record. Do this before turning
 on `push_pim` for a model that is not in the matrix. The procedure is
-[../hardware-tests/PIM_WRITE_HARDWARE_CHECKLIST.md](../hardware-tests/PIM_WRITE_HARDWARE_CHECKLIST.md).
+../hardware-tests/PIM_WRITE_HARDWARE_CHECKLIST.md.
 
-The first analysis of the record format, with its evidence, is [../design/RRA_PIM_READ.md](../design/RRA_PIM_READ.md).
+The first analysis of the record format, with its evidence, is ../design/RRA_PIM_READ.md.

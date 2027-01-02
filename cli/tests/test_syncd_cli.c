@@ -626,6 +626,7 @@ static void test_partnership_lifecycle(void)
 	expect(run("partnership create --slot 3"), 2, "--slot must be 1 or 2", "bad --slot");
 	assert(g_reg.set_count == 0);
 
+	setenv("SUDO_UID", "65534", 1); /* as `sudo` leaves it: the person, not root */
 	expect(run("partnership create --name pi5 --streams files,calendar"), 0, "partnership created",
 		"create on a fresh device");
 	assert(get_dword(PARTNERS "\\P1", "PId", &id) && id != 0 && id <= 0x7fffffffu);
@@ -643,6 +644,9 @@ static void test_partnership_lifecycle(void)
 	char want[64];
 	snprintf(want, sizeof(want), "partner.%08x=1|", id);
 	assert(strstr(text, want) && strstr(text, "|pi5\n"));
+	snprintf(want, sizeof(want), "partner_user.%08x=nobody\n", id);
+	assert(strstr(text, want)); /* whose files folder it is */
+	unsetenv("SUDO_UID");
 	assert(strstr(text, "stream.files=on") && strstr(text, "stream.calendar=on"));
 	assert(strstr(text, "stream.contacts=off") && strstr(text, "stream.tasks=off"));
 

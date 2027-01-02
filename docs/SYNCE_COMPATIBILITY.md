@@ -84,7 +84,7 @@ are listed in [hardware-tests/HARDWARE_MATRIX.md](hardware-tests/HARDWARE_MATRIX
   descriptor or the environment; the command line is discouraged.
 * **Limitations:** no desktop prompt and no keyring.
 * **Hardware:** **none.** Every recorded run used a device without a password.
-* **More:** [architecture/PARTNERSHIPS.md](architecture/PARTNERSHIPS.md), [SECURITY.md](SECURITY.md)
+* **More:** [architecture/PARTNERSHIPS.md](architecture/PARTNERSHIPS.md), SECURITY.md
 
 ### Device filesystem
 
@@ -95,7 +95,7 @@ are listed in [hardware-tests/HARDWARE_MATRIX.md](hardware-tests/HARDWARE_MATRIX
 * **Differences:** one mount works in every program, not in one desktop's file manager.
 * **Limitations:** files that live in ROM as modules are listed but cannot be read; this is the device's doing.
 * **Hardware:** reading, writing and the read-write mount verified.
-* **More:** [COMMANDS.md](COMMANDS.md), [architecture/RAPI.md](architecture/RAPI.md)
+* **More:** COMMANDS.md, [architecture/RAPI.md](architecture/RAPI.md)
 
 ### PPP networking
 
@@ -105,7 +105,7 @@ are listed in [hardware-tests/HARDWARE_MATRIX.md](hardware-tests/HARDWARE_MATRIX
 * **Differences:** addresses are leased per device, and the link is torn down in a fixed order. The test for "the link is up" is the original's.
 * **Limitations:** IPv4 only.
 * **Hardware:** verified.
-* **More:** [NETWORKING.md](NETWORKING.md)
+* **More:** NETWORKING.md
 
 ### Internet passthrough
 
@@ -117,7 +117,7 @@ are listed in [hardware-tests/HARDWARE_MATRIX.md](hardware-tests/HARDWARE_MATRIX
 * **Limitations:** no DTPT, which matters only for devices Syncd does not support. firewalld and hand-written nftables rules are not handled.
 * **Hardware:** browsing from the device verified on a host with Docker. Other hosts, and recovery after a pulled cable, are tested in
   simulation only.
-* **More:** [NETWORKING.md](NETWORKING.md)
+* **More:** NETWORKING.md
 
 ### RRA replication
 
@@ -188,7 +188,7 @@ are listed in [hardware-tests/HARDWARE_MATRIX.md](hardware-tests/HARDWARE_MATRIX
 * **Limitations:** no command that installs a CAB file or removes a program, and no graphical program. A CAB file can be copied to the device
   and opened there.
 * **Hardware:** reading the version and calling a DLL function verified. `syncd device info`, `syncd rapi version` and `syncd rapi files ls` verified. **No run is on record for the `syncd rapi system` commands.**
-* **More:** [COMMANDS.md](COMMANDS.md)
+* **More:** COMMANDS.md
 
 ### CalDAV and CardDAV
 

@@ -16,6 +16,8 @@ struct sync_service_test_hooks {
 	int rapi_port;
 	int rra_port;
 	int notify_idle_ms, accept_timeout_ms;
+	int live_quiet_ms, live_max_wait_ms, live_retry_ms; /* 0 = 2000, 10000, 2000 */
+	int live_host_quiet_ms; /* 0 = 500 */
 };
 
 #endif

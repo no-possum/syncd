@@ -5,7 +5,40 @@ once, in `CMakeLists.txt`. The public API has its own version, reported by
 `syncd.hello`: its minor number goes up for additions, its major number only when
 something is removed or changes meaning.
 
-## 1.0.0 - unreleased
+## Unreleased
+
+### Added
+
+- Debian packaging (`debian/`) and an Arch `PKGBUILD` (`packaging/arch/`).
+- Device companion: taskbar program for Windows CE (`companion/`) and the
+  `[services.companion]` server it talks to. Off by default.
+- A host folder for the synchronised files (`[services.sync] files_dir`, unset
+  by default), as ActiveSync had: files appear in it, and changes made in it
+  reach the device under the `push` and `push_deletes` switches. Not yet tried
+  on hardware.
+- `partnership create` records which Linux user ran it.
+- Live docked sync (`[sync] live`, off by default): the replication session is
+  held after a sync, and changes on either side are applied in small batches
+  while the device stays connected. Not yet proven on hardware.
+- The mount reports free space on the built-in store, accepts `touch` and
+  `cp -p` (device timestamps are left as they are), and lists a folder
+  correctly when it is rewound. Not yet tried on hardware.
+- Signed apt and pacman repositories, published with each tagged release.
+- `syncd companion install` and `remove`: puts the taskbar companion on the
+  device with its settings and a StartUp shortcut. The companion now backs off
+  when refused, rereads its settings, and exits when asked during an update.
+
+### Fixed
+
+- Moving or renaming onto an existing file on the mounted device failed
+  with an I/O error. The old file is now replaced, and kept until the new one
+  has its name. "Directory not empty" and "already exists" are reported as such.
+- After a failed read, write or truncate on the mount, the next one now
+  seeks again instead of trusting the old file position.
+- Two stop flags shared between threads are now `atomic_bool`
+  (audit finding 5).
+
+## 1.0.0 - 2026-12-25
 
 First public release. API 1.0.
 

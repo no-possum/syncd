@@ -51,7 +51,7 @@ caller's role. The
 | Seeking by property value | not carried by the protocol; not offered |
 
 The wire format of the write calls, and where Syncd differs from the original on purpose, is in
-[../design/CEDB_WRITE_WIRE_NOTES.md](../design/CEDB_WRITE_WIRE_NOTES.md).
+../design/CEDB_WRITE_WIRE_NOTES.md.
 
 ## CeRapiInvoke: running your own code on the device
 

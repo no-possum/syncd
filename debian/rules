@@ -1,0 +1,37 @@
+#!/usr/bin/make -f
+export DEB_BUILD_MAINT_OPTIONS = hardening=+all
+
+BUILDDIR = obj-pkg
+
+%:
+	dh $@
+
+override_dh_auto_configure:
+	cmake -S . -B $(BUILDDIR) \
+		-DCMAKE_BUILD_TYPE=None \
+		-DCMAKE_INSTALL_PREFIX=/usr \
+		-DCMAKE_INSTALL_SYSCONFDIR=/etc \
+		-DCMAKE_INSTALL_LOCALSTATEDIR=/var \
+		-DUDEV_RULES_INSTALL_DIR=/usr/lib/udev/rules.d \
+		-DSYNCD_SYSTEMD_UNIT_DIR=/usr/lib/systemd/system
+
+override_dh_auto_build:
+	cmake --build $(BUILDDIR) --parallel
+
+# Serial on purpose: several tests bind the same loopback ports.
+override_dh_auto_test:
+ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
+	cd $(BUILDDIR) && ctest --output-on-failure --timeout 120
+endif
+
+override_dh_auto_install:
+	DESTDIR=$(CURDIR)/debian/syncd cmake --install $(BUILDDIR) --component core
+	DESTDIR=$(CURDIR)/debian/libsyncd-client-dev cmake --install $(BUILDDIR) --component development
+	DESTDIR=$(CURDIR)/debian/syncd-diagnostics cmake --install $(BUILDDIR) --component diagnostics
+
+# Installed but not switched on: the config wants a look first (README).
+override_dh_installsystemd:
+	dh_installsystemd --no-enable --no-start
+
+override_dh_auto_clean:
+	rm -rf $(BUILDDIR)

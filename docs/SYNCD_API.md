@@ -232,6 +232,9 @@ Paths are absolute, at most 259 characters, with `\` or `/` between components; 
 characters are refused. An entry has `name`, `type` (`file` or `directory`), `size`, `modified`, `created`, `read_only`,
 `hidden`, `system` and `attributes` (the Windows CE attribute word).
 
+`device.companion.install` and `device.companion.remove` (op, **admin**, `device`?) put the taskbar companion on a
+device or take it off. They do not need `[api] device_writes`; see [SYNCD_COMPANION.md](SYNCD_COMPANION.md).
+
 `device.files.put` writes to `<path>.syncd-part`, checks the size on the device, and only then replaces the target, so a
 lost connection never leaves half a file under the real name (a `.syncd-part` file can remain). Replacing deletes the old
 file first because CE cannot rename over an existing one. If that rename fails, the error says where the new content is.
@@ -382,11 +385,14 @@ Added with the sync engine (`docs/architecture/SYNC_ENGINE.md`). Present when `c
 
 | Method | Role | Params | Result |
 |---|---|---|---|
-| `sync.run` | user | `device` (optional when one device is connected), `full` (re-read every object), `wait`, `timeout_seconds` | `device`, `started`, `already_running`, `status` (as in `sync.status`), `operation`; with `wait` the call returns when the run has finished |
-| `sync.status` | reader | `device` (optional) | `policy` (`acknowledge`, `push`, `push_deletes`, `push_pim`, `conflict`) and `devices`: per device `running`, `phase`, `reason`, `started`, `finished`, `runs`, and `last`, the report of the last run |
+| `sync.run` | user | `device` (optional when one device is connected), `full` (re-read every object; restarts a held live session), `wait`, `timeout_seconds` | `device`, `started`, `already_running`, `status` (as in `sync.status`), `operation`; with `wait` the call returns when the run has finished |
+| `sync.status` | reader | `device` (optional) | `policy` (`acknowledge`, `push`, `push_deletes`, `push_pim`, `live`, `conflict`) and `devices`: per device `live` (`off`, `watching`, `applying`), `last_batch`, `running`, `phase`, `reason`, `started`, `finished`, `runs`, and `last`, the report of the last run |
 
 A run is also an [operation](#operations) of type `sync.run`, so it can be followed with `operation.*` and cancelled. A
 cancelled run stops at the next safe point and keeps what it had already stored; `sync.status` reports it as before.
+
+With `[sync] live = true` the session is held after a run. `running` is false while it only watches. Each batch is its own
+operation and is reported by `sync.started` and `sync.finished` with `reason` `live` (details).
 
 Errors of `sync.run`: `not_connected`, `disabled` (every stream is off for the device), `unavailable` (no store), `invalid_params` (several devices connected and none named).
 
@@ -437,4 +443,4 @@ CLI; programs should use `partnership.*` and the other structured methods, which
 The methods that read and write files, the registry and databases use the same RAPI calls as the `rapi-*` tools, most of
 which have been run on a Jornada 720. Most API methods that only read, and the file and registry writes, have been run on one; database record writes,
 setting the clock and changing partnerships have only met a simulated device. [hardware-tests/HARDWARE_MATRIX.md](hardware-tests/HARDWARE_MATRIX.md) has the details, and
-[hardware-tests/API_DEVICE_HARDWARE_TEST.md](hardware-tests/API_DEVICE_HARDWARE_TEST.md) the checks.
+hardware-tests/API_DEVICE_HARDWARE_TEST.md the checks.

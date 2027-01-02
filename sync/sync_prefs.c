@@ -8,6 +8,7 @@
 #include <ctype.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <pwd.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -67,6 +68,7 @@ void sync_global_defaults(sync_global_config_t *cfg)
 	cfg->automatic = false;
 	for (int i = 0; i < SYNC_STREAM_COUNT; i++)
 		cfg->stream[i] = true;
+	cfg->files_dir[0] = cfg->files_user[0] = '\0';
 }
 
 static char *trim(char *s)
@@ -153,6 +155,24 @@ int sync_global_load_file(sync_global_config_t *cfg, const char *path, char *err
 				target = &work.rra_enabled;
 			else
 				continue; /* rapi_enabled, filesystem_enabled, obex_enabled...: other owners */
+		} else if (!strcmp(key, "files_dir") || !strcmp(key, "files_user")) {
+			bool dir = key[6] == 'd';
+			char *to = dir ? work.files_dir : work.files_user;
+			size_t size = dir ? sizeof(work.files_dir) : sizeof(work.files_user);
+			size_t n = strlen(value);
+			const char *from = value;
+			if (n >= 2 && value[0] == '"' && value[n - 1] == '"') {
+				from = value + 1;
+				n -= 2;
+			}
+			if (n >= size) {
+				snprintf(err, err_size, "%s:%d: '%s' is too long", path, lineno, key);
+				rc = -1;
+				break;
+			}
+			memcpy(to, from, n);
+			to[n] = '\0';
+			continue;
 		} else {
 			if (!strcmp(key, "automatic"))
 				target = &work.automatic;
@@ -160,7 +180,7 @@ int sync_global_load_file(sync_global_config_t *cfg, const char *path, char *err
 				target = &work.stream[stream];
 			else {
 				snprintf(err, err_size, "%s:%d: unknown key '%s' in [services.sync] "
-					"(known: automatic, files, contacts, calendar, tasks)", path, lineno, key);
+					"(known: automatic, files, contacts, calendar, tasks, files_dir, files_user)", path, lineno, key);
 				rc = -1;
 				break;
 			}
@@ -194,7 +214,7 @@ bool sync_device_prefs_load(const char *profile_dir, const char *device_name, sy
 	if (!f)
 		return errno == ENOENT;
 
-	char line[256];
+	char line[512];
 	while (fgets(line, sizeof(line), f)) {
 		line[strcspn(line, "\r\n")] = '\0';
 		char *eq = strchr(line, '=');
@@ -211,6 +231,16 @@ bool sync_device_prefs_load(const char *profile_dir, const char *device_name, sy
 		} else if (!strcmp(key, "automatic")) {
 			if (parse_pref(value, &p))
 				out->automatic = p;
+		} else if (!strncmp(key, "partner_user.", 13) || !strncmp(key, "partner_dir.", 12)) {
+			/* written after the partner lines */
+			bool user = key[8] == 'u';
+			uint32_t id = (uint32_t)strtoul(key + (user ? 13 : 12), NULL, 16);
+			for (int i = 0; i < out->partner_count; i++) {
+				sync_partner_record_t *r = &out->partners[i];
+				if (r->id == id)
+					snprintf(user ? r->user : r->files_dir, user ? sizeof(r->user) : sizeof(r->files_dir), "%s",
+						value);
+			}
 		} else if (!strncmp(key, "partner.", 8)) {
 			/* partner.<hex id>=<slot>|<created>|<name> */
 			char *end = NULL;
@@ -257,6 +287,10 @@ bool sync_device_prefs_save(const char *profile_dir, const char *device_name, co
 		for (const char *p = r->name; *p; p++)
 			fputc((*p == '\n' || *p == '\r') ? ' ' : *p, f);
 		fputc('\n', f);
+		if (r->user[0])
+			fprintf(f, "partner_user.%08x=%s\n", r->id, r->user);
+		if (r->files_dir[0])
+			fprintf(f, "partner_dir.%08x=%s\n", r->id, r->files_dir);
 	}
 	bool ok = fflush(f) == 0 && fsync(fileno(f)) == 0;
 	ok = (fclose(f) == 0) && ok;
@@ -292,6 +326,7 @@ bool sync_device_prefs_put_partner(sync_device_prefs_t *prefs, uint32_t id, int 
 		if (prefs->partner_count >= SYNC_PREFS_MAX_PARTNERS)
 			return false;
 		r = &prefs->partners[prefs->partner_count++];
+		memset(r, 0, sizeof(*r)); /* the place may have held a dropped record */
 	}
 	r->id = id;
 	r->slot = slot;
@@ -311,6 +346,29 @@ bool sync_device_prefs_drop_partner(sync_device_prefs_t *prefs, uint32_t id)
 		return true;
 	}
 	return false;
+}
+
+bool sync_device_prefs_claim_user(sync_device_prefs_t *prefs, uint32_t id, const char *user)
+{
+	for (int i = 0; i < prefs->partner_count; i++) {
+		sync_partner_record_t *r = &prefs->partners[i];
+		if (r->id == id && !r->user[0] && user && *user) {
+			snprintf(r->user, sizeof(r->user), "%s", user);
+			return true;
+		}
+	}
+	return false;
+}
+
+bool sync_user_name(uid_t uid, char *out, size_t out_size)
+{
+	struct passwd pw, *found = NULL;
+	char buf[4096];
+	out[0] = '\0';
+	if (uid == 0 || getpwuid_r(uid, &pw, buf, sizeof(buf), &found) != 0 || !found)
+		return false;
+	int n = snprintf(out, out_size, "%s", pw.pw_name);
+	return n > 0 && (size_t)n < out_size;
 }
 
 /* ===================== effective values ===================== */

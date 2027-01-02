@@ -1,0 +1,9 @@
+#!/bin/sh
+set -e
+
+# The API socket belongs to this group; adding users to it is the admin's call.
+if [ "$1" = configure ] && ! getent group syncd >/dev/null; then
+	groupadd --system syncd
+fi
+
+#DEBHELPER#

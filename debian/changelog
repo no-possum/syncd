@@ -1,0 +1,5 @@
+syncd (1.0.0) unstable; urgency=medium
+
+  * Initial packaging. See CHANGELOG.md for the changes to syncd itself.
+
+ -- The Syncd Authors <elishawedlake@gmail.com>  Thu, 31 Dec 2026 12:00:00 -0600

@@ -158,6 +158,10 @@ static void usage(FILE *out)
 		"                                       per-device preference; STREAM: files contacts calendar tasks\n"
 		"  sync now [DEVICE] [--full]           synchronize now and show the result; --full re-reads every object\n"
 		"\n"
+		"device companion (needs [services.companion] enabled = true)\n"
+		"  companion install [DEVICE]           put the taskbar program on the device, or update it\n"
+		"  companion remove [DEVICE]            take it off again\n"
+		"\n"
 		"direct RAPI access (what the standalone rapi-* tools do)\n"
 		"  rapi [--device DEVICE] version|files|invoke|cedb|registry|system ...\n"
 		"                                       see: syncd rapi help\n"
@@ -665,6 +669,9 @@ static void print_engine_status(cli_t *cli, const char *device)
 		}
 		printf("             '%s': last run finished %s (%s)\n", sjson_get_string(d, "device", "?"),
 			sjson_get_string(d, "finished", "?"), sjson_get_string(d, "reason", "?"));
+		const char *live = sjson_get_string(d, "live", "off");
+		if (strcmp(live, "off") != 0)
+			printf("               live: %s, last batch %s\n", live, sjson_get_string(d, "last_batch", "none yet"));
 		const sjson_value_t *last = sjson_get(d, "last");
 		if (last)
 			print_sync_report(last, "               ");
@@ -673,6 +680,39 @@ static void print_engine_status(cli_t *cli, const char *device)
 		printf("             no synchronization has run since syncd started (syncd sync now)\n");
 	sjson_free(st);
 	syncd_client_close(c);
+}
+
+static int cmd_companion(cli_t *cli, const char *verb, const char *selector)
+{
+	bool install = !strcmp(verb, "install");
+	if (!install && strcmp(verb, "remove")) {
+		fprintf(stderr, "usage: syncd companion install|remove [DEVICE]\n");
+		return 2;
+	}
+	syncd_client_t *c = api_connect(cli, false);
+	if (!c)
+		return 1;
+	sjson_out_t o;
+	sjson_out_init(&o);
+	sjson_object_begin(&o);
+	if (selector && *selector)
+		sjson_kv_string(&o, "device", selector);
+	sjson_object_end(&o);
+	syncd_operation_t op;
+	memset(&op, 0, sizeof(op));
+	int rc = syncd_client_run(c, install ? "device.companion.install" : "device.companion.remove",
+		sjson_out_text(&o), 120, &op);
+	sjson_out_free(&o);
+	if (rc != 0)
+		api_print_error(c, install ? "companion not installed" : "companion not removed");
+	else if (install)
+		printf("Companion installed. It starts by itself after a soft reset; if its icon is not\n"
+			"in the taskbar now, run \\Program Files\\Syncd\\synccomp.exe on the device.\n");
+	else
+		printf("Companion removed.\n");
+	syncd_operation_release(&op);
+	syncd_client_close(c);
+	return rc != 0;
 }
 
 static int cmd_sync_now(cli_t *cli, const char *selector)
@@ -1036,6 +1076,9 @@ static int cmd_device_forget(cli_t *cli, const char *selector)
 
 	bool ok = device_registry_remove(profile_dir(cli), name);
 	ok = sync_device_prefs_remove(profile_dir(cli), name) && ok;
+	char mirror[700]; /* the files folder's state; the folder itself is the user's and stays */
+	device_registry_sidecar_path(profile_dir(cli), name, ".mirror", mirror, sizeof(mirror));
+	ok = (unlink(mirror) == 0 || errno == ENOENT) && ok;
 	printf(ok ? "forgot '%s'.\n" : "could not completely remove '%s' (see errors above).\n", name);
 	return ok ? 0 : 1;
 }
@@ -1388,6 +1431,18 @@ static bool apply_streams(const char *list, sync_device_prefs_t *prefs)
 	return true;
 }
 
+/* The person at the keyboard: the daemon says who asked (cli.run has a clean
+ * environment), sudo says who ran it. "" for root. */
+static void invoking_user(char *out, size_t size)
+{
+	const char *id = getenv("SYNCD_CALLER_UID");
+	if (!id)
+		id = getenv("SUDO_UID");
+	char *end = NULL;
+	unsigned long n = id && *id ? strtoul(id, &end, 10) : 0;
+	sync_user_name(id && end && !*end ? (uid_t)n : getuid(), out, size);
+}
+
 static int cmd_partnership_create(cli_t *cli, const char *selector)
 {
 	char name[PARTNERSHIP_NAME_MAX];
@@ -1432,10 +1487,16 @@ static int cmd_partnership_create(cli_t *cli, const char *selector)
 			}
 			printf("made slot %d the current partner.\n", mine);
 		}
-		if (cli->streams_opt) {
+		char who[64];
+		invoking_user(who, sizeof(who));
+		bool claimed = sync_device_prefs_claim_user(&ps.prefs, t.slot[mine].id, who);
+		if (cli->streams_opt)
 			apply_streams(cli->streams_opt, &ps.prefs);
-			pship_save(cli, &ps);
-			printf("stream preferences updated.\n");
+		if ((claimed || cli->streams_opt) && pship_save(cli, &ps)) {
+			if (claimed)
+				printf("recorded %s as the owner of the device's files folder.\n", who);
+			if (cli->streams_opt)
+				printf("stream preferences updated.\n");
 		}
 		rc = 0;
 		goto out;
@@ -1459,6 +1520,9 @@ static int cmd_partnership_create(cli_t *cli, const char *selector)
 	}
 
 	sync_device_prefs_put_partner(&ps.prefs, id, slot, name, time(NULL));
+	char who[64];
+	invoking_user(who, sizeof(who));
+	sync_device_prefs_claim_user(&ps.prefs, id, who);
 	if (cli->streams_opt)
 		apply_streams(cli->streams_opt, &ps.prefs);
 	bool saved = pship_save(cli, &ps);
@@ -2156,6 +2220,13 @@ int syncd_cli_main(int argc, char **argv)
 	const char *arg1 = cli.npos > 2 ? cli.pos[2] : NULL;
 	const char *arg2 = cli.npos > 3 ? cli.pos[3] : NULL;
 	int rc = 2;
+
+	/* Only the daemon knows the address and token the companion needs. */
+	if (!strcmp(group, "companion")) {
+		rc = too_many(&cli, 3) ? 2 : cmd_companion(&cli, verb ? verb : "", arg1);
+		tool_creds_wipe(&cli.creds);
+		return rc;
+	}
 
 	/* `sync now` is the daemon's job whoever asks. */
 	if (!strcmp(group, "sync") && verb && !strcmp(verb, "now")) {

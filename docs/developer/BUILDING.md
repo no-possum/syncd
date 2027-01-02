@@ -27,7 +27,7 @@ For a package: `-DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=RelWithDebInfo -D
 Install components are `core`, `development` (the client library) and `diagnostics`; a plain install takes the first two.
 Test with the default, unset build type: that is what the recorded results used.
 
-What goes where is in [../INSTALL.md](../INSTALL.md).
+What goes where is in ../INSTALL.md.
 
 ## Tests
 
@@ -41,7 +41,7 @@ loopback. It takes about a minute with `-j4`.
   root, does not touch the host's rules and is not part of `ctest`.
 * `dav/tests/clients/` runs the python `caldav` library and vdirsyncer against a scratch server. It is not part of `ctest`.
 
-A passing suite says nothing about a real device. What does is in [../hardware-tests/README.md](../hardware-tests/README.md).
+A passing suite says nothing about a real device. What does is in ../hardware-tests/README.md.
 
 ## Source layout
 
@@ -56,7 +56,7 @@ change that breaks the rules: `rra_no_rapi_dependency`, `pim_canon_decoupled`, `
 * An operation that changes the device sits behind a policy or a switch that is off by default.
 * Mark where protocol knowledge comes from: seen on a device, or read in which file of which SynCE package.
 * Do not copy code from `synce-sync-engine` (GPL version 2) or from the device's ROM. See
-  [../design/PROVENANCE.md](../design/PROVENANCE.md).
-* Update the documentation in the same change: [DOCUMENTATION_CHECKLIST.md](DOCUMENTATION_CHECKLIST.md).
+  ../design/PROVENANCE.md.
+* Update the documentation in the same change: keep README and docs/ in step.
 
 Style: tabs, a `module_` prefix on public functions, comments that say why, no new compiler warnings.

@@ -666,11 +666,20 @@ endforeach()
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(FUSE3 REQUIRED IMPORTED_TARGET fuse3)
 
-add_executable(rapi-fuse rapi/tools/rapi_fuse.c)
+add_executable(rapi-fuse rapi/tools/rapi_fuse.c rapi/tools/fuse_rename.c)
 target_link_libraries(rapi-fuse PRIVATE rapi_ops rapi_session rapi_wire support PkgConfig::FUSE3)
 target_compile_definitions(rapi-fuse PRIVATE _FILE_OFFSET_BITS=64)
 
 install(TARGETS rapi-fuse DESTINATION ${CMAKE_INSTALL_BINDIR} COMPONENT core)
+
+# fuse_rename tests: POSIX rename over CeMoveFile, against an in-memory device.
+# Links no RAPI code: the test supplies the file_ops verbs itself.
+if(SYNCD_BUILD_TESTS)
+add_executable(test_fuse_rename rapi/tests/test_fuse_rename.c rapi/tools/fuse_rename.c)
+target_include_directories(test_fuse_rename PRIVATE rapi/ops rapi/session rapi/wire transport/auth)
+target_link_libraries(test_fuse_rename PRIVATE support)
+add_test(NAME fuse_rename COMMAND test_fuse_rename)
+endif()
 
 # fuse_mount_start() execs the rapi-fuse binary by path at runtime, so make
 # that dependency explicit rather than relying on incidental target order.
@@ -994,6 +1003,7 @@ install(TARGETS syncd-store DESTINATION ${CMAKE_INSTALL_BINDIR} COMPONENT core)
 #               store's pending host changes. Knows no RAPI: sessions come from
 #               a runner, so the tests drive it with the stateful fake device.
 add_library(sync_engine STATIC
+    sync/file_mirror.c
     sync/sync_codec.c
     sync/sync_engine.c
 )
@@ -1024,7 +1034,12 @@ add_library(sync_service STATIC
     syncd/device_api_databases.c
     syncd/device_api_system.c
     syncd/device_api_partnership.c
+    syncd/device_api_companion.c
+    syncd/device_app.c
 )
+target_link_libraries(sync_service PUBLIC companion_server)
+target_compile_definitions(sync_service PRIVATE
+    SYNCD_COMPANION_DIR="${CMAKE_INSTALL_FULL_DATADIR}/syncd/companion")
 target_link_libraries(sync_service PUBLIC sync_engine sync_rra_push syncd_api session_directory identity partnership sync_prefs
     connectivity_manager connectivity_network rapi_ops rapi_session rapi_wire support Threads::Threads m)
 target_link_libraries(syncd PRIVATE sync_service sync_engine sync_rra_push rra_write sync_rra rra pim syncd-client)
@@ -1086,6 +1101,39 @@ endif()
 
 # syncd serves DAV when [services.dav] enabled = true.
 target_link_libraries(syncd PRIVATE syncd_dav_runtime)
+
+# Taskbar companion on the handheld: its host-side server (off unless
+# [services.companion] enabled = true). The device EXE is under companion/.
+add_library(companion_server STATIC syncd/companion_server.c)
+target_link_libraries(companion_server PUBLIC syncd_api sync_prefs identity support Threads::Threads)
+target_include_directories(companion_server PUBLIC syncd)
+target_link_libraries(syncd PRIVATE companion_server)
+
+# The built device programs, one directory per CPU (companion/build.sh).
+# `syncd companion install` picks the one that matches the device.
+file(GLOB SYNCD_COMPANION_BINARIES companion/prebuilt/*/synccomp.exe)
+foreach(exe IN LISTS SYNCD_COMPANION_BINARIES)
+    get_filename_component(arch_dir ${exe} DIRECTORY)
+    get_filename_component(arch ${arch_dir} NAME)
+    install(FILES ${exe} DESTINATION ${CMAKE_INSTALL_DATADIR}/syncd/companion/${arch} COMPONENT core)
+endforeach()
+if(NOT SYNCD_COMPANION_BINARIES)
+    message(STATUS "Companion program not built: run companion/build.sh to include it")
+endif()
+
+if(SYNCD_BUILD_TESTS)
+add_executable(test_device_app syncd/tests/test_device_app.c syncd/device_app.c)
+target_include_directories(test_device_app PRIVATE rapi/ops rapi/session rapi/wire transport/auth)
+add_test(NAME device_app COMMAND test_device_app)
+endif()
+
+# `cmake --build <dir> --target companion-device` builds the Windows CE EXE.
+# Never part of the default build: it needs cegcc.
+set(SYNCD_CEGCC "" CACHE PATH "cegcc prefix for the device companion")
+if(SYNCD_CEGCC)
+    add_custom_target(companion-device
+        COMMAND make -C ${CMAKE_SOURCE_DIR}/companion CEGCC=${SYNCD_CEGCC} BUILD=${CMAKE_BINARY_DIR}/companion)
+endif()
 
 # --- PIM writes: the scratch-record self-test (create / read back / ack /
 # update / read back / delete one Contact, Appointment or Task of its own),

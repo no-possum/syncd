@@ -47,7 +47,7 @@ behind each line, with its date, is in [hardware-tests/HARDWARE_MATRIX.md](hardw
 
 **What reaches the device**
 
-* Sending changes to the device is off by default ([GETTING_STARTED.md](GETTING_STARTED.md), section 5).
+* Sending changes to the device is off by default (GETTING_STARTED.md, section 5).
 * A change to a recurring event's repeat rule, or a new recurring event, is not written to the device; it stays
   pending ([architecture/PIM.md](architecture/PIM.md), "What is not written"). Other edits of a recurring event work.
 * A note typed or drawn on the device is stored there in Pocket Word's ink format, which Syncd cannot convert. The note is
@@ -82,7 +82,7 @@ behind each line, with its date, is in [hardware-tests/HARDWARE_MATRIX.md](hardw
 
 **CalDAV / CardDAV**
 
-* No encryption of its own: [SECURITY.md](SECURITY.md).
+* No encryption of its own: SECURITY.md.
 * One calendar, one task list and one address book per device; collections cannot be created, renamed or deleted
   by clients.
 * The server does not check that two differently named resources have different UIDs.

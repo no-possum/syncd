@@ -236,6 +236,13 @@ static bool run_create(dev_call_t *c, sjson_out_t *out, syncd_api_error_t *err)
 	if (st != PARTNERSHIP_OK)
 		return fail_pship(err, &p, st);
 	bool recorded = (!id && !c->a.have_streams) || save_records(c, &p, id, slot, 0);
+	char who[64];
+	if (recorded && sync_user_name(operation_uid(c->op), who, sizeof(who)) &&
+		sync_device_prefs_load(dev_profile_dir(), c->device, &p.prefs)) {
+		uint32_t mine = id ? id : p.table.slot[slot].id;
+		if (sync_device_prefs_claim_user(&p.prefs, mine, who))
+			recorded = sync_device_prefs_save(dev_profile_dir(), c->device, &p.prefs);
+	}
 	return finish(c, &p, slot, changed, recorded, out, err);
 }
 

@@ -36,3 +36,24 @@ Thumbs.db
 .env
 .env.*
 !.env.example
+
+# Maintainer-only notes and tools
+/maintainer/
+
+# Local package builds
+/obj-*/
+/companion/build/
+/debian/.debhelper/
+/debian/files
+/debian/debhelper-build-stamp
+/debian/*.substvars
+/debian/*.debhelper*
+/debian/syncd/
+/debian/libsyncd-client-dev/
+/debian/syncd-diagnostics/
+/packaging/arch/pkg/
+/packaging/arch/src/
+/packaging/arch/syncd/
+*.pkg.tar.*
+
+!companion/prebuilt/*/synccomp.exe

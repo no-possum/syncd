@@ -1,0 +1,43 @@
+# Maintainer: The Syncd Authors <elishawedlake@gmail.com>
+pkgname=syncd
+pkgver=1.0.0
+pkgrel=1
+pkgdesc='Sync daemon for Windows CE and Windows Mobile devices'
+arch=('x86_64' 'aarch64' 'armv7h')
+url='https://github.com/no-possum/syncd'
+license=('MIT')
+depends=('glibc' 'ppp' 'fuse3' 'sqlite' 'tzdata' 'systemd-libs')
+makedepends=('cmake' 'git' 'pkgconf')
+optdepends=('nftables: internet sharing'
+            'iptables: hosts whose firewall drops forwarded traffic')
+backup=('etc/syncd/syncd.conf' 'etc/ppp/peers/syncd')
+# Builds the tag v$pkgver, so tag the release before building.
+source=("$pkgname::git+$url.git#tag=v$pkgver"
+        'syncd.sysusers')
+sha256sums=('SKIP'
+            'aeaacb2e77fd4da3f7aba786a7aaed4141b2cd15f410c751f221cb9b89d749c6')
+
+build() {
+	cmake -S "$pkgname" -B build \
+		-DCMAKE_BUILD_TYPE=None \
+		-DCMAKE_INSTALL_PREFIX=/usr \
+		-DCMAKE_INSTALL_SBINDIR=bin \
+		-DCMAKE_INSTALL_LIBEXECDIR=lib \
+		-DCMAKE_INSTALL_LIBDIR=lib \
+		-DUDEV_RULES_INSTALL_DIR=/usr/lib/udev/rules.d \
+		-DSYNCD_SYSTEMD_UNIT_DIR=/usr/lib/systemd/system \
+		-DSYNCD_INSTALL_DIAGNOSTICS=ON
+	cmake --build build
+}
+
+check() {
+	# Serial on purpose: several tests bind the same loopback ports.
+	ctest --test-dir build --output-on-failure --timeout 120
+}
+
+package() {
+	DESTDIR="$pkgdir" cmake --install build
+	install -Dm644 syncd.sysusers "$pkgdir/usr/lib/sysusers.d/syncd.conf"
+	install -Dm644 -t "$pkgdir/usr/share/licenses/$pkgname" \
+		"$pkgname/LICENSE" "$pkgname/THIRD_PARTY_NOTICES.md"
+}

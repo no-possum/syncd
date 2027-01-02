@@ -186,8 +186,41 @@ static void test_one_call_api(void)
 	printf("ok: one-call API for the replication code\n");
 }
 
+static void test_files_folder_settings(void)
+{
+	char dir[] = "/tmp/test_prefs_folder.XXXXXX", path[256], err[256];
+	assert(mkdtemp(dir));
+	snprintf(path, sizeof(path), "%s/syncd.conf", dir);
+	FILE *f = fopen(path, "w");
+	assert(f);
+	fputs("[services.sync]\nfiles_dir = \"~/My Jornada\"  # quoted\nfiles_user = alice\n", f);
+	fclose(f);
+	sync_global_config_t g;
+	sync_global_defaults(&g);
+	assert(!g.files_dir[0]);
+	assert(sync_global_load_file(&g, path, err, sizeof(err)) == 0);
+	assert(!strcmp(g.files_dir, "~/My Jornada") && !strcmp(g.files_user, "alice") && g.stream[SYNC_STREAM_FILES]);
+
+	static sync_device_prefs_t p, q;
+	memset(&p, 0, sizeof(p));
+	assert(sync_device_prefs_put_partner(&p, 0x1234, 1, "host", 1000));
+	assert(sync_device_prefs_claim_user(&p, 0x1234, "eli"));
+	assert(!sync_device_prefs_claim_user(&p, 0x1234, "someone")); /* the first owner stays */
+	assert(!sync_device_prefs_claim_user(&p, 0x9999, "eli"));
+	snprintf(p.partners[0].files_dir, sizeof(p.partners[0].files_dir), "/srv/pda");
+	assert(sync_device_prefs_save(dir, "nada", &p) && sync_device_prefs_load(dir, "nada", &q));
+	assert(q.partner_count == 1 && !strcmp(q.partners[0].user, "eli") && !strcmp(q.partners[0].files_dir, "/srv/pda"));
+	/* a dropped record leaves nothing behind for the next one */
+	assert(sync_device_prefs_drop_partner(&q, 0x1234) && sync_device_prefs_put_partner(&q, 0x5678, 2, "host", 2000));
+	assert(!q.partners[0].user[0] && !q.partners[0].files_dir[0]);
+	assert(sync_device_prefs_remove(dir, "nada"));
+	unlink(path);
+	rmdir(dir);
+}
+
 int main(void)
 {
+	test_files_folder_settings();
 	snprintf(g_dir, sizeof(g_dir), "/tmp/test_sync_prefs.XXXXXX");
 	assert(mkdtemp(g_dir));
 	test_names();

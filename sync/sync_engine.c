@@ -7,12 +7,15 @@
 
 #include "../rra/replication/rra_file_object.h"
 
+#include <errno.h>
 #include <fcntl.h>
+#include <poll.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <sys/socket.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -34,6 +37,30 @@ typedef struct {
 	path_list_t held;  /* file paths the duplicate policy kept as separate device items */
 } stream_ctx_t;
 
+#define LIVE_BATCH_MAX 64    /* objects per stream per batch, so one stream cannot starve the rest */
+#define LIVE_QUEUE_MAX 4096  /* more than this waiting: a fresh catch-up is cheaper */
+#define LIVE_TRIES 3         /* per object, and failing batches per stream */
+
+/* One id the device announced and no batch has taken yet. */
+typedef struct {
+	uint32_t type_id, object_id;
+	rra_id_state_t state; /* the latest */
+	unsigned tries;
+} dirty_t;
+
+typedef struct {
+	dirty_t *items;
+	size_t count, cap;
+	uint64_t noticed; /* notices ever queued, to tell whether something new arrived */
+	bool overflow;
+} dirty_q_t;
+
+/* Consecutive live fetches of an object that turned out identical. */
+typedef struct {
+	uint32_t type_id, object_id;
+	unsigned count;
+} same_t;
+
 typedef struct {
 	const sync_engine_options_t *opt;
 	sync_engine_report_t *report;
@@ -42,6 +69,12 @@ typedef struct {
 	unsigned since_checkpoint;
 	char dtstamp[20];
 	bool store_failed; /* a store call failed in a way that makes further puts pointless */
+	bool concluded;    /* the catch-up's report and store transaction are finished */
+	/* live mode */
+	dirty_q_t dirty;
+	same_t *same;
+	size_t same_count, same_cap;
+	unsigned failing[SYNC_STREAM_COUNT]; /* failed batches in a row; LIVE_TRIES = paused */
 } engine_t;
 
 void sync_engine_options_default(sync_engine_options_t *options)
@@ -57,6 +90,11 @@ bool sync_engine_stream_changed_store(const sync_engine_stream_report_t *s)
 }
 
 /* ---------------- small helpers ---------------- */
+
+static const sync_folder_hooks_t *folder_of(const sync_engine_options_t *o)
+{
+	return o->stream[SYNC_STREAM_FILES] ? o->folder : NULL;
+}
 
 static void set_error(engine_t *e, const char *fmt, ...)
 {
@@ -175,6 +213,74 @@ static rra_status_t checkpoint(engine_t *e)
 	return RRA_OK;
 }
 
+/* ---------------- notices that arrive while the session is held ---------------- */
+
+static dirty_t *dirty_find(dirty_q_t *q, uint32_t type_id, uint32_t object_id)
+{
+	for (size_t i = 0; i < q->count; i++)
+		if (q->items[i].type_id == type_id && q->items[i].object_id == object_id)
+			return &q->items[i];
+	return NULL;
+}
+
+static bool dirty_add(dirty_q_t *q, uint32_t type_id, uint32_t object_id, rra_id_state_t state, unsigned tries)
+{
+	dirty_t *d = dirty_find(q, type_id, object_id);
+	if (!d) {
+		if (q->count >= LIVE_QUEUE_MAX) {
+			q->overflow = true;
+			return false;
+		}
+		if (q->count == q->cap) {
+			size_t cap = q->cap ? q->cap * 2 : 32;
+			dirty_t *n = realloc(q->items, cap * sizeof(*n));
+			if (!n) {
+				q->overflow = true;
+				return false;
+			}
+			q->items = n;
+			q->cap = cap;
+		}
+		d = &q->items[q->count++];
+		d->type_id = type_id;
+		d->object_id = object_id;
+	}
+	d->state = state;
+	d->tries = tries;
+	return true;
+}
+
+static void on_notice(void *ctx, uint32_t type_id, uint32_t object_id, rra_id_state_t state)
+{
+	dirty_q_t *q = ctx;
+	if (state == RRA_ID_UNCHANGED)
+		return;
+	if (dirty_add(q, type_id, object_id, state, 0))
+		q->noticed++;
+}
+
+static void observe(engine_t *e, rra_read_report_t *read)
+{
+	if (!e->opt->live)
+		return;
+	read->inventory.on_id = on_notice;
+	read->inventory.on_id_ctx = &e->dirty;
+}
+
+/* An object announced again since it was fetched must not be acknowledged:
+ * the store does not have that version yet. */
+static void drop_announced(engine_t *e, stream_ctx_t *sc)
+{
+	size_t kept = 0;
+	for (size_t i = 0; i < sc->to_ack.count; i++) {
+		if (dirty_find(&e->dirty, sc->type_id, sc->to_ack.ids[i]))
+			sc->rep->ack_withheld++;
+		else
+			sc->to_ack.ids[kept++] = sc->to_ack.ids[i];
+	}
+	sc->to_ack.count = kept;
+}
+
 /* ---------------- read phase hooks ---------------- */
 
 /* Opens the store transaction (first call) and the stream's collection. */
@@ -226,6 +332,9 @@ static rra_status_t on_stream(void *ctx, const rra_read_report_t *read, const rr
 		return RRA_ERR_CLOSED;
 	}
 	progress(e, "read", sr->datastore);
+	/* The initial id lists are in; whatever is announced from here on is a live change. The report is
+	 * const for hooks in general; watching it is the one thing a live run adds. */
+	observe(e, (rra_read_report_t *)read);
 	return open_stream(e, read, sr);
 }
 
@@ -649,10 +758,508 @@ static rra_status_t push_stream(engine_t *e, rra_session_t *session, rra_read_re
 	return st;
 }
 
+/* ---------------- ending a run or a batch ---------------- */
+
+/* Result word, store commit, report. e->report->status is already set. */
+static void conclude(engine_t *e)
+{
+	sync_engine_report_t *report = e->report;
+	for (int i = 0; i < SYNC_STREAM_COUNT; i++) /* stored, but it ended before they could be acknowledged */
+		if (e->streams[i].to_ack.count) {
+			e->streams[i].rep->ack_withheld += e->streams[i].to_ack.count;
+			e->streams[i].to_ack.count = 0;
+		}
+	bool partial = false;
+	for (int i = 0; i < SYNC_STREAM_COUNT; i++) {
+		const sync_engine_stream_report_t *r = &report->streams[i];
+		if (r->store_errors || r->device_errors || r->push_failed)
+			partial = true;
+	}
+	const char *word = report->status != RRA_OK ? "failed" :
+		(partial || report->device_objections) ? "partial" : "ok";
+	if (e->sync) {
+		/* Whatever was stored is kept, also after a failure: objects that
+		 * were not acknowledged are simply offered again by the device. */
+		store_status_t cs = syncd_store_sync_commit(e->sync, word, &report->store);
+		e->sync = NULL;
+		if (cs != STORE_OK) {
+			set_error(e, "store commit failed: %s: %s", store_status_str(cs), syncd_store_last_error(e->opt->store));
+			word = "failed";
+			if (report->status == RRA_OK)
+				report->status = RRA_ERR_STORE;
+		} else {
+			report->run_id = report->store.run_id;
+		}
+	}
+	snprintf(report->result, sizeof(report->result), "%s", word);
+	if (!strcmp(word, "partial") && !report->error[0])
+		snprintf(report->error, sizeof(report->error), "some objects were not transferred; see the stream notes");
+	const sync_folder_hooks_t *f = folder_of(e->opt);
+	if (f)
+		f->export(f->ctx, report);
+}
+
+/* ---------------- live mode ---------------- */
+
+const char *sync_live_end_str(sync_live_end_t end)
+{
+	switch (end) {
+	case SYNC_LIVE_NOT_STARTED: return "not started";
+	case SYNC_LIVE_STOPPED: return "stopped";
+	case SYNC_LIVE_RESTARTED: return "restart";
+	case SYNC_LIVE_LINK: return "link closed";
+	case SYNC_LIVE_ERROR: return "error";
+	}
+	return "?";
+}
+
+static void live_log(const engine_t *e, const char *fmt, ...)
+{
+	if (!e->opt->live->log)
+		return;
+	char line[240];
+	va_list ap;
+	va_start(ap, fmt);
+	vsnprintf(line, sizeof(line), fmt, ap);
+	va_end(ap);
+	e->opt->live->log(e->opt->live->ctx, line);
+}
+
+/* Unsolicited messages nobody has seen from hardware yet: say what arrived. */
+typedef struct {
+	unsigned negotiations, errors, commands, codes;
+} odd_t;
+
+static void odd_snapshot(const rra_inventory_t *inv, odd_t *o)
+{
+	o->negotiations = inv->negotiation_messages;
+	o->errors = inv->error_messages;
+	o->commands = inv->unknown_commands;
+	o->codes = inv->unknown_notify_codes;
+}
+
+static void odd_report(const engine_t *e, const rra_inventory_t *inv, const odd_t *before)
+{
+	if (inv->negotiation_messages != before->negotiations)
+		live_log(e, "unsolicited 0x65 while watching: %08x %08x %08x %08x", inv->last_negotiation.type_id,
+			inv->last_negotiation.old_id, inv->last_negotiation.new_id, inv->last_negotiation.flags);
+	if (inv->error_messages != before->errors)
+		live_log(e, "unsolicited 0x6E while watching: type 0x%08x object 0x%08x result 0x%08x",
+			inv->last_error.type_id, inv->last_error.object_id, inv->last_error.hresult);
+	if (inv->unknown_commands != before->commands)
+		live_log(e, "unknown command 0x%04x while watching", inv->last_unknown_command);
+	if (inv->unknown_notify_codes != before->codes)
+		live_log(e, "unknown notification code 0x%08x while watching", inv->last_unknown_notify_code);
+}
+
+static bool stream_live(const engine_t *e, int i)
+{
+	return e->streams[i].opened && e->failing[i] < LIVE_TRIES;
+}
+
+static bool device_work(engine_t *e)
+{
+	for (size_t i = 0; i < e->dirty.count; i++) {
+		stream_ctx_t *sc = stream_for_type(e, e->dirty.items[i].type_id);
+		if (sc && stream_live(e, (int)(sc - e->streams)))
+			return true;
+	}
+	return false;
+}
+
+/* Host changes waiting in the collections this session replicates. */
+static bool host_work(engine_t *e)
+{
+	if (!e->opt->write.allow_put && !e->opt->write.allow_delete)
+		return false;
+	store_collection_info_t *list = NULL;
+	size_t n = 0;
+	if (syncd_store_collections(e->opt->store, e->opt->device_key, &list, &n) != STORE_OK)
+		return false;
+	bool any = false;
+	for (size_t i = 0; i < n; i++)
+		for (int k = 0; k < SYNC_STREAM_COUNT; k++)
+			if (stream_live(e, k) && e->streams[k].rep->collection == list[i].id && list[i].pending_count)
+				any = true;
+	free(list);
+	return any;
+}
+
+/* true = this fetch of an unchanged object is one too many to acknowledge:
+ * if an acknowledgement itself raises a notice, this ends the loop. */
+static bool keeps_coming_back(engine_t *e, uint32_t type_id, uint32_t object_id, bool same)
+{
+	same_t *s = NULL;
+	for (size_t i = 0; i < e->same_count; i++)
+		if (e->same[i].type_id == type_id && e->same[i].object_id == object_id)
+			s = &e->same[i];
+	if (!same) {
+		if (s)
+			s->count = 0;
+		return false;
+	}
+	if (!s) {
+		if (e->same_count == e->same_cap) {
+			size_t cap = e->same_cap ? e->same_cap * 2 : 32;
+			same_t *n = realloc(e->same, cap * sizeof(*n));
+			if (!n)
+				return true; /* cannot track it: do not risk a loop */
+			e->same = n;
+			e->same_cap = cap;
+		}
+		s = &e->same[e->same_count++];
+		s->type_id = type_id;
+		s->object_id = object_id;
+		s->count = 0;
+	}
+	return ++s->count >= LIVE_TRIES;
+}
+
+/* A failed object goes back unless a newer notice already replaced it. */
+static void try_again(engine_t *e, const dirty_t *d, stream_ctx_t *sc)
+{
+	if (dirty_find(&e->dirty, d->type_id, d->object_id))
+		return;
+	if (d->tries + 1 < LIVE_TRIES)
+		dirty_add(&e->dirty, d->type_id, d->object_id, d->state, d->tries + 1);
+	else
+		note(sc->rep, "object 0x%08x could not be read after %d tries; the next catch-up offers it again",
+			d->object_id, LIVE_TRIES);
+}
+
+/* Fetches and stores one stream's share of the queue. Deletions go last, so a
+ * rename that arrives as delete-then-change is seen whole. */
+static rra_status_t live_take(engine_t *b, engine_t *e, rra_session_t *session, rra_read_report_t *read,
+	stream_ctx_t *sc)
+{
+	sync_engine_stream_report_t *r = sc->rep;
+	dirty_t take[LIVE_BATCH_MAX];
+	size_t n = 0, kept = 0;
+	for (size_t i = 0; i < e->dirty.count; i++) {
+		if (e->dirty.items[i].type_id == sc->type_id && n < LIVE_BATCH_MAX)
+			take[n++] = e->dirty.items[i];
+		else
+			e->dirty.items[kept++] = e->dirty.items[i];
+	}
+	e->dirty.count = kept;
+	if (!n)
+		return RRA_OK;
+	const rra_type_t *type = rra_type_by_name(&read->types, r->datastore);
+	if (!type)
+		return RRA_OK;
+	progress(e, "read", r->datastore);
+
+	size_t stored = 0, failed = 0;
+	for (size_t i = 0; i < n; i++) {
+		if (cancelled(e))
+			return RRA_ERR_CLOSED;
+		if (take[i].state == RRA_ID_DELETED)
+			continue;
+		r->changed++;
+		r->listed++; /* in a batch: the objects announced, not the whole datastore */
+		uint8_t *payload = NULL;
+		size_t length = 0;
+		uint32_t flags = 0;
+		rra_status_t st = rra_write_fetch_object(session, &read->inventory, sc->type_id, take[i].object_id, &payload,
+			&length, &flags, NULL);
+		if (st == RRA_ERR_NOT_FOUND || st == RRA_ERR_DEVICE) {
+			r->device_errors++;
+			failed++;
+			try_again(e, &take[i], sc);
+			continue;
+		}
+		if (st != RRA_OK) {
+			set_error(b, "reading object 0x%08x: %s", take[i].object_id, rra_status_str(st));
+			return st;
+		}
+		rra_object_t object = { .type = type, .object_id = take[i].object_id, .flags = flags,
+			.state = RRA_ID_CHANGED, .payload = payload, .length = length };
+		size_t unchanged = r->unchanged, acks = sc->to_ack.count;
+		st = sink(b, &object);
+		free(payload);
+		if (st != RRA_OK) {
+			if (b->store_failed)
+				return RRA_ERR_STORE;
+			failed++;
+			try_again(e, &take[i], sc);
+			continue;
+		}
+		stored++;
+		if (keeps_coming_back(e, sc->type_id, take[i].object_id, r->unchanged != unchanged) &&
+			sc->to_ack.count > acks) {
+			sc->to_ack.count = acks;
+			r->ack_withheld++;
+		}
+	}
+	for (size_t i = 0; i < n; i++) {
+		if (take[i].state != RRA_ID_DELETED)
+			continue;
+		r->reported_deleted++;
+		store_status_t s = syncd_store_sync_deleted(b->sync, r->collection, take[i].object_id);
+		if (s == STORE_OK) {
+			r->removed++;
+			stored++;
+		} else if (s != STORE_ERR_NOT_FOUND) {
+			set_error(b, "recording a deletion: %s: %s", store_status_str(s), syncd_store_last_error(b->opt->store));
+			return RRA_ERR_STORE;
+		}
+	}
+	int k = (int)(sc - b->streams);
+	if (failed && !stored) {
+		if (++e->failing[k] >= LIVE_TRIES)
+			note(r, "live sync of this stream is paused after %d failed batches; sync again or redock", LIVE_TRIES);
+	} else if (stored) {
+		e->failing[k] = 0;
+	}
+	return RRA_OK;
+}
+
+static rra_status_t batch_work(engine_t *b, engine_t *e, rra_session_t *session, rra_read_report_t *read, bool host)
+{
+	store_status_t s = syncd_store_sync_begin(b->opt->store, b->opt->device_key, b->opt->device_name,
+		b->report->partner_id, b->opt->conflict, &b->sync);
+	if (s != STORE_OK) {
+		b->sync = NULL;
+		set_error(b, "the store refused the batch: %s: %s", store_status_str(s),
+			syncd_store_last_error(b->opt->store));
+		return RRA_ERR_STORE;
+	}
+	b->report->store_run = true;
+
+	rra_status_t st = RRA_OK;
+	for (int i = 0; i < SYNC_STREAM_COUNT && st == RRA_OK; i++) {
+		stream_ctx_t *sc = &b->streams[i];
+		if (!sc->opened)
+			continue;
+		s = syncd_store_sync_collection(b->sync, sc->rep->kind, NULL, sc->rep->datastore, sc->type_id,
+			&sc->rep->collection);
+		if (s != STORE_OK) {
+			set_error(b, "opening the %s collection: %s: %s", store_kind_str(sc->rep->kind), store_status_str(s),
+				syncd_store_last_error(b->opt->store));
+			return RRA_ERR_STORE;
+		}
+		st = live_take(b, e, session, read, sc);
+	}
+	if (st == RRA_OK)
+		st = checkpoint(b); /* durable BEFORE the device hears a word about it */
+	/* anything announced meanwhile waits for the next batch, unacknowledged */
+	if (st == RRA_OK)
+		st = rra_pump_events(session, &read->inventory, 0, 0, NULL);
+	uint64_t acks = session->counters.acks_sent;
+	bool conflicts = false;
+	for (int i = 0; i < SYNC_STREAM_COUNT && st == RRA_OK; i++) {
+		stream_ctx_t *sc = &b->streams[i];
+		if (!sc->opened)
+			continue;
+		conflicts |= sc->rep->conflicts != 0;
+		drop_announced(e, sc);
+		st = ack_stream(b, session, sc);
+		if (st == RRA_OK)
+			sc->to_ack.count = 0;
+	}
+	if (st == RRA_OK && session->counters.acks_sent != acks) {
+		unsigned before = read->inventory.error_messages;
+		int settle = b->opt->ack_settle_ms ? b->opt->ack_settle_ms : 300;
+		st = rra_pump_events(session, &read->inventory, settle, settle, NULL);
+		b->report->device_objections = read->inventory.error_messages - before;
+	}
+	if ((host || conflicts) && (b->opt->write.allow_put || b->opt->write.allow_delete))
+		for (int i = 0; i < SYNC_STREAM_COUNT && st == RRA_OK; i++)
+			if (b->streams[i].opened)
+				st = push_stream(b, session, read, &b->streams[i]);
+	if (st == RRA_OK)
+		st = checkpoint(b);
+	return st;
+}
+
+/* One batch: its own report and store transaction. */
+static int64_t now_ms(void)
+{
+	struct timespec ts;
+	clock_gettime(CLOCK_MONOTONIC, &ts);
+	return (int64_t)ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
+}
+
+static rra_status_t live_batch(engine_t *e, rra_session_t *session, rra_read_report_t *read, bool host,
+	int64_t since)
+{
+	const sync_live_hooks_t *h = e->opt->live;
+	if (!h->batch_begin(h->ctx))
+		return RRA_OK; /* stopping: the watch loop sees cancel */
+	sync_engine_report_t *report = calloc(1, sizeof(*report));
+	engine_t *b = calloc(1, sizeof(*b));
+	if (!report || !b) {
+		free(report);
+		free(b);
+		h->batch_end(h->ctx, NULL);
+		return RRA_ERR_NOMEM;
+	}
+	b->opt = e->opt;
+	b->report = report;
+	time_t now = time(NULL);
+	struct tm tm;
+	gmtime_r(&now, &tm);
+	strftime(b->dtstamp, sizeof(b->dtstamp), "%Y%m%dT%H%M%SZ", &tm);
+	report->have_partner = e->report->have_partner;
+	report->partner_id = e->report->partner_id;
+	for (int i = 0; i < SYNC_STREAM_COUNT; i++) {
+		sync_engine_stream_report_t *r = &report->streams[i];
+		const sync_engine_stream_report_t *from = e->streams[i].rep;
+		r->stream = from->stream;
+		r->kind = from->kind;
+		memcpy(r->datastore, from->datastore, sizeof(r->datastore));
+		r->requested = stream_live(e, i);
+		r->type_found = from->type_found;
+		r->collection = from->collection;
+		b->streams[i].rep = r;
+		b->streams[i].opened = stream_live(e, i);
+		b->streams[i].type_id = e->streams[i].type_id;
+		b->streams[i].held = e->streams[i].held; /* kept for the whole session */
+	}
+
+	rra_status_t st = batch_work(b, e, session, read, host);
+	report->status = st;
+	report->counters = session->counters;
+	report->tx_stage = RRA_TX_BODY;
+	report->live_latency_ms = since ? (int)(now_ms() - since) : 0;
+	if (st != RRA_OK && !report->error[0])
+		set_error(b, "live batch: %s", rra_status_str(st));
+	conclude(b);
+	if (st == RRA_OK && report->status != RRA_OK)
+		st = report->status;
+	h->batch_end(h->ctx, report);
+	for (int i = 0; i < SYNC_STREAM_COUNT; i++) {
+		e->streams[i].held = b->streams[i].held;
+		free(b->streams[i].to_ack.ids);
+	}
+	free(b);
+	free(report);
+	return st;
+}
+
+static sync_live_end_t session_end(engine_t *e, rra_status_t st, const char *what)
+{
+	if (cancelled(e))
+		return SYNC_LIVE_STOPPED;
+	if (st == RRA_ERR_CLOSED)
+		return SYNC_LIVE_LINK;
+	snprintf(e->report->live_error, sizeof(e->report->live_error), "%s: %s", what, rra_status_str(st));
+	return SYNC_LIVE_ERROR;
+}
+
+/* Waits on the held session until there is something to do, applies it, and
+ * goes back to waiting. */
+static sync_live_end_t watch(engine_t *e, rra_session_t *session, rra_read_report_t *read)
+{
+	const sync_live_hooks_t *h = e->opt->live;
+	int quiet = h->quiet_ms ? h->quiet_ms : 2000;
+	int host_quiet = h->host_quiet_ms ? h->host_quiet_ms : 500;
+	int cap = h->max_wait_ms ? h->max_wait_ms : 10000;
+	unsigned wake = 0;
+	const sync_folder_hooks_t *folder = folder_of(e->opt);
+	int scan_ms = folder && folder->poll_ms ? folder->poll_ms : 1000;
+
+	for (;;) {
+		int64_t first = 0, last = 0;
+		if (wake || device_work(e))
+			first = last = now_ms();
+		for (;;) {
+			if (cancelled(e))
+				return SYNC_LIVE_STOPPED;
+			if (e->dirty.overflow)
+				return SYNC_LIVE_RESTARTED;
+			if (wake & SYNC_LIVE_NOW)
+				break;
+			int timeout = -1;
+			if (first) {
+				/* device notices come in bursts and need the longer silence */
+				int wait = device_work(e) ? quiet : host_quiet;
+				int64_t due = last + wait < first + cap ? last + wait : first + cap;
+				int64_t left = due - now_ms();
+				if (left <= 0)
+					break;
+				timeout = (int)left;
+			}
+			if (folder) {
+				if (folder->changed(folder->ctx)) {
+					wake |= SYNC_LIVE_HOST;
+					last = now_ms();
+					if (!first)
+						first = last;
+					timeout = device_work(e) ? quiet : host_quiet;
+				}
+				if (timeout < 0 || timeout > scan_ms)
+					timeout = scan_ms;
+			}
+			struct pollfd p[3] = { { .fd = session->cmd_fd, .events = POLLIN },
+				{ .fd = session->data_fd, .events = POLLIN }, { .fd = h->wake_fd, .events = POLLIN } };
+			int rc = poll(p, 3, timeout);
+			if (rc < 0 && errno != EINTR)
+				return session_end(e, RRA_ERR_IO, "waiting on the session");
+			if (rc <= 0)
+				continue;
+			bool fresh = false;
+			if (p[2].revents) {
+				unsigned w = h->take(h->ctx);
+				if (w & SYNC_LIVE_RESTART)
+					return SYNC_LIVE_RESTARTED;
+				wake |= w;
+				fresh = w != 0;
+			}
+			if (p[0].revents) {
+				uint64_t noticed = e->dirty.noticed;
+				odd_t odd;
+				odd_snapshot(&read->inventory, &odd);
+				rra_status_t st = rra_pump_events(session, &read->inventory, 0, 0, NULL);
+				odd_report(e, &read->inventory, &odd);
+				if (st != RRA_OK)
+					return session_end(e, st, "reading a notification");
+				fresh |= e->dirty.noticed != noticed;
+			} else if (p[1].revents) {
+				/* nothing was asked for: either the link closed or the protocol went wrong */
+				uint8_t byte;
+				ssize_t n = recv(session->data_fd, &byte, 1, MSG_PEEK | MSG_DONTWAIT);
+				if (n == 0 || (n < 0 && errno != EAGAIN && errno != EINTR))
+					return session_end(e, RRA_ERR_CLOSED, "data channel");
+				if (n > 0)
+					return session_end(e, RRA_ERR_PROTOCOL, "unrequested data on the data channel");
+			}
+			if (fresh) {
+				last = now_ms();
+				if (!first)
+					first = last;
+			}
+		}
+
+		/* before any batch, so that a change on both sides meets in the store */
+		if (folder && ((wake & (SYNC_LIVE_HOST | SYNC_LIVE_NOW)) || device_work(e)) && folder->import(folder->ctx))
+			wake |= SYNC_LIVE_HOST;
+		bool host = (wake & (SYNC_LIVE_HOST | SYNC_LIVE_NOW)) && host_work(e);
+		bool now = (wake & SYNC_LIVE_NOW) != 0;
+		wake = 0;
+		if (now) /* asked to sync while a stream is paused: only a catch-up gets back what it dropped */
+			for (int i = 0; i < SYNC_STREAM_COUNT; i++)
+				if (e->failing[i] >= LIVE_TRIES)
+					return SYNC_LIVE_RESTARTED;
+		if (host || device_work(e)) {
+			rra_status_t st = live_batch(e, session, read, host, first);
+			if (st != RRA_OK)
+				return session_end(e, st, "applying a batch");
+		} else {
+			e->dirty.count = 0; /* only streams this session does not replicate */
+			if (folder && now)
+				folder->export(folder->ctx, NULL);
+			if (now)
+				h->batch_end(h->ctx, NULL);
+		}
+	}
+}
+
 static rra_status_t body(void *ctx, rra_session_t *session, rra_read_report_t *read)
 {
 	engine_t *e = ctx;
 	rra_status_t st = RRA_OK;
+	observe(e, read);
 
 	/* streams whose datastore exists but sent no id list still get a
 	 * collection, so host items can be pushed to an empty datastore */
@@ -681,6 +1288,8 @@ static rra_status_t body(void *ctx, rra_session_t *session, rra_read_report_t *r
 		return st;
 
 	for (int i = 0; i < SYNC_STREAM_COUNT; i++) {
+		if (e->opt->live)
+			drop_announced(e, &e->streams[i]);
 		st = ack_stream(e, session, &e->streams[i]);
 		if (st != RRA_OK)
 			return st;
@@ -710,7 +1319,22 @@ static rra_status_t body(void *ctx, rra_session_t *session, rra_read_report_t *r
 		if (st != RRA_OK)
 			return st;
 	}
-	return checkpoint(e);
+	st = checkpoint(e);
+	if (st != RRA_OK || !e->opt->live || !e->sync || e->store_failed || cancelled(e))
+		return st;
+
+	/* The catch-up is complete and durable: report it, then hold the session. */
+	e->report->status = RRA_OK;
+	e->report->tx_stage = RRA_TX_DONE;
+	e->report->counters = session->counters;
+	conclude(e);
+	e->concluded = true;
+	if (e->report->status != RRA_OK)
+		return e->report->status;
+	if (e->opt->live->caught_up)
+		e->opt->live->caught_up(e->opt->live->ctx, e->report);
+	e->report->live_end = watch(e, session, read);
+	return RRA_OK; /* how the live phase ended is not the catch-up's status */
 }
 
 /* ---------------- entry point ---------------- */
@@ -757,6 +1381,9 @@ rra_status_t sync_engine_run(rra_tx_runner_fn run, void *runner_ctx, const sync_
 	gmtime_r(&now, &tm);
 	strftime(e.dtstamp, sizeof(e.dtstamp), "%Y%m%dT%H%M%SZ", &tm);
 
+	if (folder_of(options))
+		options->folder->import(options->folder->ctx);
+
 	rra_read_plan_t plan;
 	rra_read_plan_default(&plan);
 	plan.streams = requests;
@@ -771,55 +1398,31 @@ rra_status_t sync_engine_run(rra_tx_runner_fn run, void *runner_ctx, const sync_
 	rra_transaction_report_t tx;
 	memset(&tx, 0, sizeof(tx));
 	rra_status_t st = run(runner_ctx, &plan, body, &e, &tx);
-	report->status = st;
-	report->tx_stage = tx.stage;
-	report->counters = tx.read.counters;
-	if (st != RRA_OK && !report->error[0]) {
-		if (st == RRA_ERR_NOT_FOUND)
-			snprintf(report->error, sizeof(report->error), "the device has none of the enabled datastores");
-		else
-			snprintf(report->error, sizeof(report->error), "RRA transaction stopped at %s: %s%s%s",
-				rra_tx_stage_str(tx.stage), rra_status_str(st), tx.read.error[0] ? ": " : "", tx.read.error);
-	}
-	/* numbers for streams the body never reached (the read failed part-way) */
-	for (int i = 0; i < SYNC_STREAM_COUNT; i++) {
-		sync_engine_stream_report_t *r = &report->streams[i];
-		const rra_stream_report_t *sr = r->requested ? read_stream(&tx.read, r->datastore) : NULL;
-		if (sr && !r->listed && !r->type_found) {
-			r->type_found = sr->type_found;
-			r->inventory_received = sr->inventory_received;
-			r->listed = sr->unchanged + sr->changed;
-			r->changed = sr->changed;
-			r->reported_deleted = sr->deleted;
+	if (!e.concluded) {
+		report->status = st;
+		report->tx_stage = tx.stage;
+		report->counters = tx.read.counters;
+		if (st != RRA_OK && !report->error[0]) {
+			if (st == RRA_ERR_NOT_FOUND)
+				snprintf(report->error, sizeof(report->error), "the device has none of the enabled datastores");
+			else
+				snprintf(report->error, sizeof(report->error), "RRA transaction stopped at %s: %s%s%s",
+					rra_tx_stage_str(tx.stage), rra_status_str(st), tx.read.error[0] ? ": " : "", tx.read.error);
 		}
-		if (e.streams[i].to_ack.count) /* stored, but the run ended before they could be acknowledged */
-			r->ack_withheld += e.streams[i].to_ack.count;
-	}
-
-	bool partial = false;
-	for (int i = 0; i < SYNC_STREAM_COUNT; i++) {
-		const sync_engine_stream_report_t *r = &report->streams[i];
-		if (r->store_errors || r->device_errors || r->push_failed)
-			partial = true;
-	}
-	const char *word = st != RRA_OK ? "failed" : (partial || report->device_objections) ? "partial" : "ok";
-	if (e.sync) {
-		/* Whatever was stored is kept, also after a failure: objects that
-		 * were not acknowledged are simply offered again by the device. */
-		store_status_t cs = syncd_store_sync_commit(e.sync, word, &report->store);
-		e.sync = NULL;
-		if (cs != STORE_OK) {
-			set_error(&e, "store commit failed: %s: %s", store_status_str(cs), syncd_store_last_error(options->store));
-			word = "failed";
-			if (report->status == RRA_OK)
-				report->status = RRA_ERR_STORE;
-		} else {
-			report->run_id = report->store.run_id;
+		/* numbers for streams the body never reached (the read failed part-way) */
+		for (int i = 0; i < SYNC_STREAM_COUNT; i++) {
+			sync_engine_stream_report_t *r = &report->streams[i];
+			const rra_stream_report_t *sr = r->requested ? read_stream(&tx.read, r->datastore) : NULL;
+			if (sr && !r->listed && !r->type_found) {
+				r->type_found = sr->type_found;
+				r->inventory_received = sr->inventory_received;
+				r->listed = sr->unchanged + sr->changed;
+				r->changed = sr->changed;
+				r->reported_deleted = sr->deleted;
+			}
 		}
+		conclude(&e);
 	}
-	snprintf(report->result, sizeof(report->result), "%s", word);
-	if (!strcmp(word, "partial") && !report->error[0])
-		snprintf(report->error, sizeof(report->error), "some objects were not transferred; see the stream notes");
 
 	for (int i = 0; i < SYNC_STREAM_COUNT; i++) {
 		free(e.streams[i].to_ack.ids);
@@ -827,6 +1430,8 @@ rra_status_t sync_engine_run(rra_tx_runner_fn run, void *runner_ctx, const sync_
 			free(e.streams[i].held.items[k]);
 		free(e.streams[i].held.items);
 	}
+	free(e.dirty.items);
+	free(e.same);
 	rra_transaction_report_free(&tx);
 	progress(&e, "done", NULL);
 	return report->status;

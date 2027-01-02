@@ -1,7 +1,7 @@
 # Partnerships, passwords and per-device preferences
 
 What stands behind the `syncd partnership`, `syncd password` and `syncd sync enable|disable` commands. The commands
-themselves are listed in [../COMMANDS.md](../COMMANDS.md).
+themselves are listed in ../COMMANDS.md.
 
 ## Partnerships
 

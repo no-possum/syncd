@@ -57,6 +57,9 @@ rra_enabled = true              # master switch for all replication
 [services.sync]
 automatic = false               # synchronise as soon as a device is ready; otherwise: syncd sync now
 files = true                    # the device's synchronised folder
+# files_dir = "~/Devices"       # also keep those files in ~/Devices/<device name> (docs/architecture/FILES_FOLDER.md).
+#                               # Unset: they are only in the store. Relative paths are under the user's home.
+# files_user = "alice"          # whose folder; default: the user who ran `partnership create`
 contacts = true                 # contacts
 calendar = true                 # appointments
 tasks = true                    # tasks
@@ -100,6 +103,9 @@ push_pim = false                # with push: also write contacts, appointments a
                                 # Tested on a Jornada 720. Check another device model first with
                                 # `rra-write <ip> pim-selftest --allow-write --allow-delete --stream Task`.
 settle_seconds = 3              # wait this long after a device is ready before an automatic sync
+live = false                    # true: after a sync, keep the session open while the device is
+                                # connected and apply changes within seconds, under the same switches
+                                # as above. New; not yet proven on hardware (docs/developer/LIVE_SYNC.md).
 
 # ---------------------------------------------------------------------------
 # Embedded CalDAV / CardDAV server (docs/SYNCD_DAV.md)
@@ -107,6 +113,10 @@ settle_seconds = 3              # wait this long after a device is ready before 
 # store above to any CalDAV/CardDAV client. Needs [api] enabled (it owns the
 # store). Off by default.
 # ---------------------------------------------------------------------------
+[services.companion]
+enabled = false                 # true: serve the handheld's taskbar companion (companion/)
+# port = 8765                   # listens only on each connected device's PPP address
+
 [services.dav]
 enabled = false                 # true: serve DAV
 bind = "127.0.0.1"              # this machine only. "0.0.0.0" (or one LAN address) lets

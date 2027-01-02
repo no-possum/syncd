@@ -1,0 +1,141 @@
+# Pushing a tag vX.Y.Z builds every package, publishes a GitHub release and
+# updates the apt and pacman repositories on GitHub Pages.
+name: release
+
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: bash .github/scripts/check-version.sh "$GITHUB_REF_NAME"
+
+  deb:
+    needs: check
+    strategy:
+      matrix:
+        include:
+          - runner: ubuntu-latest
+            arch: amd64
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
+    # The oldest Debian supported: its packages also install on newer systems.
+    container: debian:bookworm
+    steps:
+      - run: |
+          apt-get update
+          apt-get install -y build-essential debhelper cmake pkgconf libfuse3-dev libsqlite3-dev tzdata git ca-certificates
+      - uses: actions/checkout@v7
+      - run: dpkg-buildpackage -b -us -uc
+      - run: mkdir out && cp ../*.deb out/
+      - uses: actions/upload-artifact@v7
+        with:
+          name: deb-${{ matrix.arch }}
+          path: out/
+
+  arch:
+    needs: check
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    steps:
+      - run: pacman -Syu --noconfirm git cmake pkgconf fuse3 sqlite ppp tzdata
+      - uses: actions/checkout@v7
+      - name: Build and sign the package and the pacman repository
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+        run: |
+          useradd -m builder
+          cp -r packaging/arch /tmp/pkg
+          mkdir /tmp/out
+          chown -R builder /tmp/pkg /tmp/out
+          printf '%s' "$GPG_PRIVATE_KEY" | runuser -u builder -- gpg --batch --import
+          cd /tmp/pkg
+          runuser -u builder -- env PKGDEST=/tmp/out makepkg --sign --noconfirm
+          runuser -u builder -- makepkg --printsrcinfo > /tmp/out/SRCINFO
+          cd /tmp/out
+          runuser -u builder -- repo-add --sign syncd.db.tar.gz ./*.pkg.tar.zst
+          # GitHub Pages and release assets do not follow symlinks.
+          for f in syncd.db syncd.db.sig syncd.files syncd.files.sig; do
+            cp --remove-destination "$(readlink -f "$f")" "$f"
+          done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: arch
+          path: /tmp/out/
+
+  publish:
+    needs: [deb, arch]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+      - name: Build the apt and pacman repositories
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+        run: |
+          sudo apt-get update && sudo apt-get install -y apt-utils
+          printf '%s' "$GPG_PRIVATE_KEY" | gpg --batch --import
+          mkdir debs && cp dist/deb-*/*.deb debs/
+          bash .github/scripts/build-apt-repo.sh debs site/apt
+          mkdir -p site/arch/x86_64
+          cp dist/arch/*.pkg.tar.zst* dist/arch/syncd.db* dist/arch/syncd.files* site/arch/x86_64/
+          cp site/apt/syncd.asc site/syncd.asc
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v=${GITHUB_REF_NAME#v}
+          awk -v h="## $v " 'index($0, h) == 1 {on=1; next} /^## / {on=0} on' CHANGELOG.md > notes.md
+          gh release create "$GITHUB_REF_NAME" debs/*.deb dist/arch/*.pkg.tar.zst \
+            --verify-tag --title "Syncd $v" --notes-file notes.md
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+      - uses: actions/deploy-pages@v5
+
+  # Does nothing until the AUR_SSH_KEY secret exists.
+  aur:
+    needs: publish
+    runs-on: ubuntu-latest
+    env:
+      AUR_SSH_KEY: ${{ secrets.AUR_SSH_KEY }}
+      AUR_KNOWN_HOSTS: ${{ secrets.AUR_KNOWN_HOSTS }}
+    steps:
+      - uses: actions/checkout@v7
+        if: env.AUR_SSH_KEY != ''
+      - uses: actions/download-artifact@v8
+        if: env.AUR_SSH_KEY != ''
+        with:
+          name: arch
+          path: arch-out
+      - name: Push the PKGBUILD to the AUR
+        if: env.AUR_SSH_KEY != ''
+        run: |
+          install -m700 -d ~/.ssh
+          printf '%s\n' "$AUR_SSH_KEY" > ~/.ssh/aur && chmod 600 ~/.ssh/aur
+          printf '%s\n' "$AUR_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          export GIT_SSH_COMMAND="ssh -i $HOME/.ssh/aur -o IdentitiesOnly=yes"
+          git clone ssh://aur@aur.archlinux.org/syncd.git aur
+          cp packaging/arch/PKGBUILD packaging/arch/syncd.sysusers aur/
+          cp arch-out/SRCINFO aur/.SRCINFO
+          cd aur
+          git config user.name "$(git -C .. log -1 --format=%an)"
+          git config user.email "$(git -C .. log -1 --format=%ae)"
+          git add PKGBUILD .SRCINFO syncd.sysusers
+          git commit -m "Update to ${GITHUB_REF_NAME#v}"
+          git push origin HEAD:master

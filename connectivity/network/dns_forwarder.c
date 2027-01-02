@@ -11,6 +11,7 @@
 #include <netinet/in.h>
 #include <poll.h>
 #include <pthread.h>
+#include <stdatomic.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -47,7 +48,7 @@ struct dns_forwarder {
 	int wake[2];
 	pthread_t thread;
 	bool thread_started;
-	volatile bool stopping;
+	atomic_bool stopping; /* set by dns_forwarder_stop(), read by the worker threads */
 
 	pending_t pending[DNS_FORWARDER_MAX_PENDING];
 

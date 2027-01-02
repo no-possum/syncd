@@ -11,8 +11,9 @@
  *   directory (then there is no content) and a file is WRITTEN with 0x20.
  * 0x10 / 0x20 coincide with Win32 FILE_ATTRIBUTE_DIRECTORY / _ARCHIVE; that
  * the word is really a Win32 attribute mask is an inference.
- * NOT KNOWN: where a modification time travels (the payload has none), and
- * whether the Jornada accepts the same layout when the HOST writes a file.
+ *   [V hardware 2026-12-18] the Jornada 720 accepts the same layout when the
+ *     HOST creates, updates and deletes a file (`rra-write selftest`, 11/11).
+ * NOT KNOWN: where a modification time travels (the payload has none).
  */
 #ifndef SYNCD_RRA_FILE_OBJECT_H
 #define SYNCD_RRA_FILE_OBJECT_H

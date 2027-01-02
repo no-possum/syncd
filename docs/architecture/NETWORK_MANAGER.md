@@ -1,7 +1,7 @@
 # Network manager
 
 Addresses, forwarding, NAT and DNS for a device link. Turning it on and checking it is described for users in
-[../NETWORKING.md](../NETWORKING.md); this page is about how it works.
+../NETWORKING.md; this page is about how it works.
 
 **Status.** Forwarding, NAT and DNS were used from a Jornada 720 on 2026-12-18, on a host with Docker. The two other kinds
 of host are tested with real `nft` and `iptables` in network namespaces. See "Not verified on hardware" at the end.

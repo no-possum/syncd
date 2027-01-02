@@ -58,6 +58,6 @@ codec for them.
 
 ## Further reading
 
-Source mapping and first results: [../design/RRA_M1_DESIGN.md](../design/RRA_M1_DESIGN.md). Write messages and their
-evidence: [../design/RRA_WRITE_DESIGN.md](../design/RRA_WRITE_DESIGN.md). Observations by date:
-[../hardware-tests/PROTOCOL_FINDINGS.md](../hardware-tests/PROTOCOL_FINDINGS.md).
+Source mapping and first results: ../design/RRA_M1_DESIGN.md. Write messages and their
+evidence: ../design/RRA_WRITE_DESIGN.md. Observations by date:
+../hardware-tests/PROTOCOL_FINDINGS.md.

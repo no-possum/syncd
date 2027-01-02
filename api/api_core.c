@@ -54,6 +54,8 @@ struct syncd_api {
 	int ext_count;
 	char ext_caps[SYNCD_API_MAX_EXT_CAPABILITIES][32];
 	int ext_cap_count;
+	syncd_api_store_observer_fn store_observer; /* guarded by lock */
+	void *store_observer_ctx;
 };
 
 typedef struct {
@@ -203,6 +205,22 @@ static void emit_store_changed(syncd_api_t *api, const store_collection_info_t *
 	sjson_object_end(&o);
 	syncd_api_emit(api, "store.changed", ci->device_key, sjson_out_text(&o));
 	sjson_out_free(&o);
+	pthread_mutex_lock(&api->lock);
+	syncd_api_store_observer_fn observer = api->store_observer;
+	void *observer_ctx = api->store_observer_ctx;
+	pthread_mutex_unlock(&api->lock);
+	if (observer)
+		observer(observer_ctx, ci->device_key);
+}
+
+void syncd_api_set_store_observer(syncd_api_t *api, syncd_api_store_observer_fn fn, void *ctx)
+{
+	if (!api)
+		return;
+	pthread_mutex_lock(&api->lock);
+	api->store_observer = fn;
+	api->store_observer_ctx = ctx;
+	pthread_mutex_unlock(&api->lock);
 }
 
 void syncd_api_notify_store_changed(syncd_api_t *api, int64_t collection)

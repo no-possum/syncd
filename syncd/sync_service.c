@@ -14,6 +14,7 @@
 #include "../rapi/session/rapi_session.h"
 #include "../support/log.h"
 #include "../support/secure.h"
+#include "../sync/file_mirror.h"
 #include "../sync/rra_push.h"
 #include "../sync/sync_engine.h"
 #include "../sync/sync_prefs.h"
@@ -21,7 +22,10 @@
 
 #include <ctype.h>
 #include <errno.h>
+#include <fcntl.h>
 #include <pthread.h>
+#include <pwd.h>
+#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -31,6 +35,8 @@
 
 #define MAX_JOBS SESSION_DIRECTORY_MAX
 #define RAPI_OPEN_WAIT_SECONDS 30
+#define LIVE_RETRIES 3
+#define LIVE_STABLE_SECONDS 60 /* a session held this long resets the retry count */
 
 typedef struct {
 	bool used;
@@ -53,6 +59,16 @@ typedef struct {
 	bool have_report;
 	sync_engine_report_t report;
 	char activation_note[160];
+	/* live mode */
+	bool in_live;         /* the catch-up is done and the session is held */
+	bool watching;        /* ... and no batch is running */
+	bool batch_open;      /* a batch holds an operation that is not finished yet */
+	bool restart_full;    /* the next catch-up reads everything */
+	bool streams[SYNC_STREAM_COUNT]; /* what the held session subscribed to */
+	unsigned wake_bits;   /* SYNC_LIVE_*, for the engine */
+	unsigned catchups, batches;      /* what a waiting sync.run counts */
+	time_t caught_up, last_batch;
+	char next_session[128];          /* the device came back while the old run was still ending */
 } job_t;
 
 static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
@@ -63,6 +79,7 @@ static char g_profile_dir[512];
 static char g_config_path[512];
 static sync_service_config_t g_cfg;
 static job_t g_jobs[MAX_JOBS];
+static int g_wake[MAX_JOBS][2]; /* one pipe per slot; outlives the memset that recycles a slot */
 static const struct sync_service_test_hooks *g_hooks;
 
 /* ---------------- configuration ---------------- */
@@ -73,6 +90,7 @@ void sync_service_config_defaults(sync_service_config_t *cfg)
 	cfg->push = false;
 	cfg->push_deletes = false;
 	cfg->push_pim = false;
+	cfg->live = false;
 	cfg->settle_seconds = 3;
 }
 
@@ -162,6 +180,8 @@ int sync_service_config_load_file(sync_service_config_t *cfg, const char *path, 
 			ok = parse_bool(value, &work.push_deletes);
 		else if (!strcmp(key, "push_pim"))
 			ok = parse_bool(value, &work.push_pim);
+		else if (!strcmp(key, "live"))
+			ok = parse_bool(value, &work.live);
 		else if (!strcmp(key, "settle_seconds")) {
 			char *end = NULL;
 			long n = strtol(value, &end, 10);
@@ -170,7 +190,7 @@ int sync_service_config_load_file(sync_service_config_t *cfg, const char *path, 
 				work.settle_seconds = (int)n;
 		} else {
 			snprintf(err, err_size, "%s:%d: unknown key '%s' in [sync] (known: acknowledge, push, push_deletes, push_pim, "
-				"settle_seconds)", path, lineno, key);
+				"live, settle_seconds)", path, lineno, key);
 			rc = -1;
 			break;
 		}
@@ -261,8 +281,12 @@ static void write_job(sjson_out_t *o, const job_t *j)
 {
 	sjson_object_begin(o);
 	sjson_kv_string(o, "device", j->device);
-	sjson_kv_bool(o, "running", j->running);
-	if (j->running) {
+	bool busy = j->running && !(j->in_live && j->watching);
+	sjson_kv_bool(o, "running", busy);
+	sjson_kv_string(o, "live", !j->running || !j->in_live ? "off" : j->watching ? "watching" : "applying");
+	if (j->last_batch)
+		kv_time(o, "last_batch", j->last_batch);
+	if (busy) {
 		sjson_kv_string(o, "phase", j->phase[0] ? j->phase : "starting");
 		if (j->phase_datastore[0])
 			sjson_kv_string(o, "datastore", j->phase_datastore);
@@ -272,9 +296,9 @@ static void write_job(sjson_out_t *o, const job_t *j)
 		sjson_kv_string(o, "operation_id", j->operation_id);
 	sjson_kv_bool(o, "full", j->full);
 	kv_time(o, "started", j->started);
-	kv_time(o, "finished", j->running ? 0 : j->finished);
+	kv_time(o, "finished", busy ? 0 : j->finished);
 	sjson_kv_uint(o, "runs", j->runs);
-	if (j->have_report && !j->running) {
+	if (j->have_report && !busy) {
 		sjson_key(o, "last");
 		write_report(o, &j->report);
 	}
@@ -288,6 +312,7 @@ static void write_policy(sjson_out_t *o)
 	sjson_kv_bool(o, "push", g_cfg.push);
 	sjson_kv_bool(o, "push_deletes", g_cfg.push_deletes);
 	sjson_kv_bool(o, "push_pim", g_cfg.push_pim);
+	sjson_kv_bool(o, "live", g_cfg.live);
 	sjson_kv_string(o, "conflict", store_conflict_policy_str(syncd_api_runtime_conflict_policy()));
 	sjson_object_end(o);
 }
@@ -383,6 +408,249 @@ static void fail_report(sync_engine_report_t *rep, const char *fmt, const char *
 	snprintf(rep->error, sizeof(rep->error), fmt, a);
 }
 
+/* ---------------- live mode ---------------- */
+
+static bool job_give_up(void *arg);
+static void finish_operation(const char *id, const sync_engine_report_t *rep, bool by_client);
+static void cancel_job(void *ctx, const char *operation_id);
+static void publish(job_t *j, const sync_engine_report_t *rep, const char *reason, int64_t seconds);
+static void emit_started(job_t *j, const char *reason, bool full);
+
+/* Call with g_lock held. Makes the job's engine look at its flags. */
+static void job_wake(job_t *j, unsigned bits)
+{
+	j->wake_bits |= bits;
+	uint8_t one = 1;
+	if (write(g_wake[j - g_jobs][1], &one, 1) < 0) {
+		/* a full pipe is already readable */
+	}
+}
+
+/* Call with g_lock held. */
+static void job_cancel(job_t *j)
+{
+	j->cancel = 1;
+	job_wake(j, 0);
+}
+
+static unsigned live_take_bits(void *ctx)
+{
+	job_t *j = ctx;
+	uint8_t junk[64];
+	pthread_mutex_lock(&g_lock);
+	while (read(g_wake[j - g_jobs][0], junk, sizeof(junk)) > 0)
+		;
+	unsigned bits = j->wake_bits;
+	j->wake_bits = 0;
+	pthread_mutex_unlock(&g_lock);
+	return bits;
+}
+
+static void live_caught_up(void *ctx, const sync_engine_report_t *rep)
+{
+	job_t *j = ctx;
+	pthread_mutex_lock(&g_lock);
+	j->report = *rep;
+	j->have_report = true;
+	j->finished = j->caught_up = time(NULL);
+	j->in_live = j->watching = true;
+	j->phase[0] = j->phase_datastore[0] = '\0';
+	j->catchups++;
+	finish_operation(j->operation_id, rep, j->cancelled_by_client);
+	int64_t seconds = (int64_t)(j->finished - j->started);
+	pthread_cond_broadcast(&g_done);
+	pthread_mutex_unlock(&g_lock);
+	publish(j, rep, j->reason, seconds);
+	sr_info("sync[%s]: watching for changes", j->device);
+}
+
+/* The streams the preferences switch on now. */
+static bool wanted_streams(const char *device, bool out[SYNC_STREAM_COUNT])
+{
+	sync_global_config_t global;
+	sync_device_prefs_t prefs;
+	char err[256];
+	sync_global_defaults(&global);
+	if (sync_global_load_file(&global, g_config_path, err, sizeof(err)) < 0 ||
+		!sync_device_prefs_load(g_profile_dir, device, &prefs))
+		return false;
+	for (int i = 0; i < SYNC_STREAM_COUNT; i++)
+		out[i] = sync_prefs_effective_stream(&global, &prefs, (sync_stream_t)i).enabled;
+	return true;
+}
+
+static bool live_batch_begin(void *ctx)
+{
+	job_t *j = ctx;
+	bool now[SYNC_STREAM_COUNT];
+	bool have = wanted_streams(j->device, now);
+	pthread_mutex_lock(&g_lock);
+	if (have && memcmp(now, j->streams, sizeof(now)) != 0) {
+		job_wake(j, SYNC_LIVE_RESTART); /* the subscription is fixed when the session starts */
+		pthread_mutex_unlock(&g_lock);
+		return false;
+	}
+	j->started = time(NULL);
+	operations_begin_external("sync.run", j->device, j->session_id, cancel_job, NULL, j->operation_id);
+	pthread_mutex_unlock(&g_lock);
+	if (!operations_enter(j->operation_id, job_give_up, j)) {
+		finish_operation(j->operation_id, NULL, true);
+		return false;
+	}
+	pthread_mutex_lock(&g_lock);
+	j->watching = false;
+	j->batch_open = true;
+	j->runs++;
+	snprintf(j->phase, sizeof(j->phase), "live");
+	pthread_mutex_unlock(&g_lock);
+	emit_started(j, "live", false);
+	return true;
+}
+
+static void live_batch_end(void *ctx, const sync_engine_report_t *rep)
+{
+	job_t *j = ctx;
+	pthread_mutex_lock(&g_lock);
+	int64_t seconds = 0;
+	if (j->batch_open) {
+		finish_operation(j->operation_id, rep, j->cancelled_by_client);
+		j->finished = j->last_batch = time(NULL);
+		seconds = (int64_t)(j->finished - j->started);
+		if (rep) {
+			j->report = *rep;
+			j->have_report = true;
+		}
+	}
+	j->batch_open = false;
+	j->watching = true;
+	j->phase[0] = j->phase_datastore[0] = '\0';
+	j->batches++;
+	pthread_cond_broadcast(&g_done);
+	pthread_mutex_unlock(&g_lock);
+	if (rep)
+		publish(j, rep, "live", seconds);
+}
+
+static void live_log_line(void *ctx, const char *message)
+{
+	sr_info("sync[%s]: %s", ((job_t *)ctx)->device, message);
+}
+
+/* A store change made by someone else (CalDAV, CardDAV, the API). */
+static void on_store_changed(void *ctx, const char *device_key)
+{
+	(void)ctx;
+	if (!g_cfg.push && !g_cfg.push_deletes)
+		return;
+	pthread_mutex_lock(&g_lock);
+	for (int i = 0; i < MAX_JOBS; i++) {
+		job_t *j = &g_jobs[i];
+		if (j->used && j->running && strcasecmp(j->device, device_key) == 0 &&
+			!pthread_equal(pthread_self(), j->thread))
+			job_wake(j, SYNC_LIVE_HOST);
+	}
+	pthread_mutex_unlock(&g_lock);
+}
+
+/* ---------------- the host folder ---------------- */
+
+typedef struct {
+	job_t *job;
+	file_mirror_config_t cfg;
+	char folder[700], user[64], state[700];
+	uint64_t seen;     /* signature at the last poll */
+	char said[1024];   /* problems already in the journal */
+	char first[200];   /* the first of them, for the run's report */
+} folder_run_t;
+
+/* Fills `f` from the configuration and the partnership record. false = no folder. */
+static bool folder_setup(folder_run_t *f, job_t *j, const sync_global_config_t *global,
+	const sync_device_prefs_t *prefs, uint32_t partner_id)
+{
+	const sync_partner_record_t *r = partner_id ? sync_device_prefs_find_partner(prefs, partner_id) : NULL;
+	const char *override = r ? r->files_dir : "";
+	if (!global->files_dir[0] && !override[0])
+		return false;
+	const char *user = global->files_user[0] ? global->files_user : r ? r->user : "";
+	if (!user[0]) {
+		sr_warning("sync[%s]: files folder is off: no Linux user is recorded for this partnership. Run "
+			"`sudo syncd partnership create` again, or set files_user in [services.sync]", j->device);
+		return false;
+	}
+	struct passwd pw, *found = NULL;
+	char buf[4096], why[200];
+	if (getpwnam_r(user, &pw, buf, sizeof(buf), &found) != 0 || !found) {
+		sr_warning("sync[%s]: files folder is off: there is no user '%s'", j->device, user);
+		return false;
+	}
+	if (!file_mirror_resolve(global->files_dir, override, j->device, pw.pw_dir, f->folder, sizeof(f->folder), why,
+			sizeof(why))) {
+		if (why[0])
+			sr_warning("sync[%s]: files folder is off: %s", j->device, why);
+		return false;
+	}
+	f->job = j;
+	snprintf(f->user, sizeof(f->user), "%s", user);
+	device_registry_sidecar_path(g_profile_dir, j->device, ".mirror", f->state, sizeof(f->state));
+	f->cfg = (file_mirror_config_t){ .store = syncd_api_runtime_store(), .device_key = j->device,
+		.device_name = j->device, .folder = f->folder, .uid = pw.pw_uid, .gid = pw.pw_gid, .user = f->user,
+		.state_path = f->state, .conflict = syncd_api_runtime_conflict_policy() };
+	return true;
+}
+
+static void folder_say(folder_run_t *f, const file_mirror_report_t *m, const char *step)
+{
+	if (m->host_new || m->host_changed || m->host_deleted || m->written || m->removed)
+		sr_info("sync[%s]: files folder %s (%s): from folder %zu new, %zu changed, %zu deleted; to folder %zu "
+			"written, %zu removed", f->job->device, f->folder, step, m->host_new, m->host_changed, m->host_deleted,
+			m->written, m->removed);
+	if (m->problems[0] && strcmp(m->problems, f->said) != 0) {
+		char copy[sizeof(m->problems)], *save = NULL;
+		snprintf(copy, sizeof(copy), "%s", m->problems);
+		for (char *line = strtok_r(copy, "\n", &save); line; line = strtok_r(NULL, "\n", &save))
+			sr_warning("sync[%s]: files folder: %s", f->job->device, line);
+	}
+	snprintf(f->said, sizeof(f->said), "%s", m->problems);
+	snprintf(f->first, sizeof(f->first), "%.*s", (int)strcspn(m->problems, "\n"), m->problems);
+}
+
+static bool folder_import(void *ctx)
+{
+	folder_run_t *f = ctx;
+	f->seen = file_mirror_signature(&f->cfg); /* before reading: a later change is seen again */
+	file_mirror_report_t m;
+	file_mirror_import(&f->cfg, &m);
+	folder_say(f, &m, "read");
+	bool changed = m.host_new || m.host_changed || m.host_deleted;
+	if (changed && syncd_api_runtime_api())
+		syncd_api_notify_store_changed(syncd_api_runtime_api(), m.collection);
+	return changed;
+}
+
+static void folder_export(void *ctx, sync_engine_report_t *rep)
+{
+	folder_run_t *f = ctx;
+	bool quiet_since_import = file_mirror_signature(&f->cfg) == f->seen;
+	file_mirror_report_t m;
+	file_mirror_export(&f->cfg, &m);
+	folder_say(f, &m, "written");
+	if (quiet_since_import) /* our own writes are not news; anyone else's still are */
+		f->seen = file_mirror_signature(&f->cfg);
+	sync_engine_stream_report_t *s = rep ? &rep->streams[SYNC_STREAM_FILES] : NULL;
+	if (s && !s->note[0] && f->first[0])
+		snprintf(s->note, sizeof(s->note), "files folder: %.180s", f->first);
+}
+
+static bool folder_changed(void *ctx)
+{
+	folder_run_t *f = ctx;
+	uint64_t now = file_mirror_signature(&f->cfg);
+	if (now == f->seen)
+		return false;
+	f->seen = now;
+	return true;
+}
+
 static void run_once(job_t *j, sync_engine_report_t *rep)
 {
 	syncd_store_t *store = syncd_api_runtime_store();
@@ -433,6 +701,25 @@ static void run_once(job_t *j, sync_engine_report_t *rep)
 	opt.cancel = &j->cancel;
 	opt.progress = on_progress;
 	opt.progress_ctx = j;
+
+	sync_live_hooks_t live = { .wake_fd = g_wake[j - g_jobs][0], .take = live_take_bits,
+		.caught_up = live_caught_up, .batch_begin = live_batch_begin, .batch_end = live_batch_end,
+		.log = live_log_line, .ctx = j, .quiet_ms = g_hooks ? g_hooks->live_quiet_ms : 0,
+		.max_wait_ms = g_hooks ? g_hooks->live_max_wait_ms : 0,
+		.host_quiet_ms = g_hooks ? g_hooks->live_host_quiet_ms : 0 };
+	if (g_cfg.live) {
+		opt.live = &live;
+		pthread_mutex_lock(&g_lock);
+		memcpy(j->streams, opt.stream, sizeof(j->streams));
+		pthread_mutex_unlock(&g_lock);
+	}
+
+	folder_run_t folder;
+	memset(&folder, 0, sizeof(folder));
+	sync_folder_hooks_t folder_hooks = { .ctx = &folder, .import = folder_import, .export = folder_export,
+		.changed = folder_changed };
+	if (opt.stream[SYNC_STREAM_FILES] && folder_setup(&folder, j, &global, &prefs, session.current_partner_id))
+		opt.folder = &folder_hooks;
 
 	if (g_hooks && g_hooks->run) { /* tests: no RAPI, the hook supplies the sessions */
 		g_hooks->run(g_hooks->ctx, &opt, rep);
@@ -495,7 +782,7 @@ static void cancel_job(void *ctx, const char *operation_id)
 	for (int i = 0; i < MAX_JOBS; i++)
 		if (g_jobs[i].used && g_jobs[i].running && strcmp(g_jobs[i].operation_id, operation_id) == 0) {
 			g_jobs[i].cancelled_by_client = true;
-			g_jobs[i].cancel = 1;
+			job_cancel(&g_jobs[i]);
 		}
 	pthread_mutex_unlock(&g_lock);
 }
@@ -520,95 +807,246 @@ static void finish_operation(const char *id, const sync_engine_report_t *rep, bo
 	sjson_out_free(&o);
 }
 
+static void emit_started(job_t *j, const char *reason, bool full)
+{
+	sjson_out_t o;
+	sjson_out_init(&o);
+	sjson_object_begin(&o);
+	sjson_kv_string(&o, "reason", reason);
+	sjson_kv_bool(&o, "full", full);
+	sjson_key(&o, "policy");
+	write_policy(&o);
+	sjson_object_end(&o);
+	emit("sync.started", j->device, &o);
+	sjson_out_free(&o);
+}
+
+static void append(char *out, size_t size, const char *fmt, ...)
+{
+	size_t used = strlen(out);
+	if (used + 1 >= size)
+		return;
+	va_list ap;
+	va_start(ap, fmt);
+	vsnprintf(out + used, size - used, fmt, ap);
+	va_end(ap);
+}
+
+/* "calendar from device: 1 new; tasks to device: 1 deleted" for one live batch. */
+static void describe_batch(const sync_engine_report_t *rep, char *out, size_t size)
+{
+	out[0] = '\0';
+	for (int i = 0; i < SYNC_STREAM_COUNT; i++) {
+		const sync_engine_stream_report_t *s = &rep->streams[i];
+		const struct {
+			size_t n;
+			bool to_device;
+			const char *what;
+		} parts[] = {
+			{ s->created, false, "new" }, { s->updated, false, "changed" }, { s->removed, false, "deleted" },
+			{ s->relinked, false, "relinked" }, { s->unchanged, false, "unchanged" },
+			{ s->pushed_created, true, "new" }, { s->pushed_updated, true, "changed" },
+			{ s->pushed_deleted, true, "deleted" },
+			{ s->push_off + s->push_no_encoder + s->push_held + s->push_failed, true, "not sent" },
+		};
+		int direction = -1;
+		for (size_t k = 0; k < sizeof(parts) / sizeof(parts[0]); k++) {
+			if (!parts[k].n)
+				continue;
+			if (direction != (int)parts[k].to_device) {
+				direction = parts[k].to_device;
+				append(out, size, "%s%s %s device: ", out[0] ? "; " : "", sync_stream_name(s->stream),
+					direction ? "to" : "from");
+			} else {
+				append(out, size, ", ");
+			}
+			append(out, size, "%zu %s", parts[k].n, parts[k].what);
+		}
+		if (s->conflicts)
+			append(out, size, "%s%s: %zu conflict(s)", out[0] ? "; " : "", sync_stream_name(s->stream), s->conflicts);
+	}
+	if (!out[0])
+		snprintf(out, size, "nothing to change");
+}
+
+/* Tells API clients and the journal what a run or batch did. Call without g_lock. */
+static void publish(job_t *j, const sync_engine_report_t *rep, const char *reason, int64_t seconds)
+{
+	/* tell API clients which collections moved */
+	syncd_api_t *api = syncd_api_runtime_api();
+	size_t fetched = 0, pushed = 0, acked = 0;
+	for (int i = 0; i < SYNC_STREAM_COUNT; i++) {
+		const sync_engine_stream_report_t *s = &rep->streams[i];
+		fetched += s->fetched;
+		pushed += s->pushed_created + s->pushed_updated + s->pushed_deleted;
+		acked += s->acked;
+		if (api && s->collection && sync_engine_stream_changed_store(s))
+			syncd_api_notify_store_changed(api, s->collection);
+	}
+	if (strcmp(reason, "live") == 0 && rep->live_latency_ms) {
+		/* a batch: say what moved, which way, and how long it took */
+		char what[400];
+		describe_batch(rep, what, sizeof(what));
+		sr_info("sync[%s]: live finished %s in %d.%d s: %s", j->device, rep->result, rep->live_latency_ms / 1000,
+			rep->live_latency_ms % 1000 / 100, what);
+	}
+	if (strcmp(rep->result, "ok") == 0 && strcmp(reason, "live") == 0 && rep->live_latency_ms) {
+		/* already said */
+	} else if (strcmp(rep->result, "ok") == 0)
+		sr_info("sync[%s]: %s finished ok: %zu object(s) read, %zu acknowledged, %zu sent to the device", j->device,
+			reason, fetched, acked, pushed);
+	else {
+		sr_warning("sync[%s]: finished %s: %s", j->device, rep->result, rep->error);
+		/* Operation results expire, so the reason has to be in the journal as well. */
+		for (int i = 0; i < SYNC_STREAM_COUNT; i++) {
+			const sync_engine_stream_report_t *s = &rep->streams[i];
+			if (s->store_errors || s->device_errors || s->push_failed || s->note[0])
+				sr_warning("sync[%s]: %s: store errors %zu, device errors %zu, not sent %zu: %s", j->device,
+					sync_stream_name(s->stream), (size_t)s->store_errors, (size_t)s->device_errors,
+					(size_t)s->push_failed, s->note[0] ? s->note : "no note");
+		}
+		if (rep->device_objections)
+			sr_warning("sync[%s]: the device objected to %u message(s)", j->device, rep->device_objections);
+	}
+	sjson_out_t o;
+	sjson_out_init(&o);
+	sjson_object_begin(&o);
+	sjson_kv_string(&o, "reason", reason);
+	sjson_kv_int(&o, "seconds", seconds);
+	sjson_key(&o, "report");
+	write_report(&o, rep);
+	sjson_object_end(&o);
+	emit("sync.finished", j->device, &o);
+	sjson_out_free(&o);
+}
+
+/* false = the run was told to stop while it waited */
+static bool job_pause(job_t *j, int ms)
+{
+	for (int waited = 0; waited < ms && !j->cancel && !g_stopping; waited += 20)
+		usleep(20 * 1000);
+	return !j->cancel && !g_stopping;
+}
+
+/* One catch-up, and with live mode the whole time the session is then held. */
+static void one_pass(job_t *j, sync_engine_report_t *rep)
+{
+	/* one operation per device at a time: wait for API operations started earlier */
+	if (j->cancel || g_stopping || !operations_enter(j->operation_id, job_give_up, j)) {
+		fail_report(rep, "cancelled before it started%s", "");
+		return;
+	}
+	emit_started(j, j->reason, j->full);
+	sr_info("sync[%s]: run started (%s%s)", j->device, j->reason, j->full ? ", full" : "");
+	j->activation_note[0] = '\0';
+	run_once(j, rep);
+	if (j->activation_note[0] && strcmp(rep->result, "ok") != 0 && rep->live_end == SYNC_LIVE_NOT_STARTED) {
+		/* the transport-level reason is more useful than the generic one */
+		snprintf(rep->error, sizeof(rep->error), "%s", j->activation_note);
+	}
+}
+
 static void *job_main(void *arg)
 {
 	job_t *j = arg;
+	int retries = 0;
 
 	/* an automatic run waits a moment after "ready": the device is still settling */
-	for (int waited = 0; waited < j->delay_seconds * 10 && !j->cancel && !g_stopping; waited++)
-		usleep(100 * 1000);
+	job_pause(j, j->delay_seconds * 1000);
 
 	sync_engine_report_t *rep = calloc(1, sizeof(*rep));
-	/* one operation per device at a time: wait for API operations started earlier */
-	if (!rep || j->cancel || g_stopping || !operations_enter(j->operation_id, job_give_up, j)) {
-		if (rep)
-			fail_report(rep, "cancelled before it started%s", "");
-	} else {
-		sjson_out_t o;
-		sjson_out_init(&o);
-		sjson_object_begin(&o);
-		sjson_kv_string(&o, "reason", j->reason);
-		sjson_kv_bool(&o, "full", j->full);
-		sjson_key(&o, "policy");
-		write_policy(&o);
-		sjson_object_end(&o);
-		emit("sync.started", j->device, &o);
-		sjson_out_free(&o);
-		sr_info("sync[%s]: run started (%s%s)", j->device, j->reason, j->full ? ", full" : "");
-
-		j->activation_note[0] = '\0';
-		run_once(j, rep);
-		if (j->activation_note[0] && strcmp(rep->result, "ok") != 0) {
-			/* the transport-level reason is more useful than the generic one */
-			snprintf(rep->error, sizeof(rep->error), "%s", j->activation_note);
+	for (;;) {
+		if (rep) {
+			memset(rep, 0, sizeof(*rep));
+			one_pass(j, rep);
 		}
-	}
-
-	if (rep) {
-		/* tell API clients which collections moved */
-		syncd_api_t *api = syncd_api_runtime_api();
-		size_t fetched = 0, pushed = 0, acked = 0;
-		for (int i = 0; i < SYNC_STREAM_COUNT; i++) {
-			const sync_engine_stream_report_t *s = &rep->streams[i];
-			fetched += s->fetched;
-			pushed += s->pushed_created + s->pushed_updated + s->pushed_deleted;
-			acked += s->acked;
-			if (api && s->collection && sync_engine_stream_changed_store(s))
-				syncd_api_notify_store_changed(api, s->collection);
+		bool held = rep && rep->live_end != SYNC_LIVE_NOT_STARTED;
+		char reason[sizeof(j->reason)];
+		snprintf(reason, sizeof(reason), "%s", j->reason);
+		int64_t seconds = (int64_t)(time(NULL) - j->started);
+		if (held) {
+			if (rep->live_end == SYNC_LIVE_ERROR)
+				sr_warning("sync[%s]: live sync gave up the session: %s", j->device, rep->live_error);
+			else
+				sr_info("sync[%s]: stopped watching (%s)", j->device, sync_live_end_str(rep->live_end));
 		}
-		if (strcmp(rep->result, "ok") == 0)
-			sr_info("sync[%s]: finished ok: %zu object(s) read, %zu acknowledged, %zu sent to the device", j->device,
-				fetched, acked, pushed);
-		else {
-			sr_warning("sync[%s]: finished %s: %s", j->device, rep->result, rep->error);
-			/* Operation results expire, so the reason has to be in the journal as well. */
-			for (int i = 0; i < SYNC_STREAM_COUNT; i++) {
-				const sync_engine_stream_report_t *s = &rep->streams[i];
-				if (s->store_errors || s->device_errors || s->push_failed || s->note[0])
-					sr_warning("sync[%s]: %s: store errors %zu, device errors %zu, not sent %zu: %s", j->device,
-						sync_stream_name(s->stream), (size_t)s->store_errors, (size_t)s->device_errors,
-						(size_t)s->push_failed, s->note[0] ? s->note : "no note");
+
+		pthread_mutex_lock(&g_lock);
+		if (rep && !held) {
+			j->report = *rep;
+			j->have_report = true;
+			j->finished = time(NULL);
+			finish_operation(j->operation_id, rep, j->cancelled_by_client);
+		}
+		if (held && time(NULL) - j->caught_up >= LIVE_STABLE_SECONDS)
+			retries = 0;
+		j->in_live = j->watching = false;
+
+		bool again = false;
+		int delay_ms = 0;
+		if (rep && !g_stopping && j->next_session[0]) { /* redocked meanwhile */
+			snprintf(j->session_id, sizeof(j->session_id), "%s", j->next_session);
+			j->next_session[0] = '\0';
+			j->cancel = 0;
+			j->cancelled_by_client = false;
+			j->full = false;
+			snprintf(j->reason, sizeof(j->reason), "automatic");
+			delay_ms = g_cfg.settle_seconds * 1000;
+			retries = 0;
+			again = true;
+		} else if (rep && !g_stopping && !j->cancel) {
+			session_entry_t session;
+			bool failed = rep->live_end == SYNC_LIVE_LINK || rep->live_end == SYNC_LIVE_ERROR ||
+				(!held && retries > 0 && strcmp(rep->result, "failed") == 0);
+			if (rep->live_end == SYNC_LIVE_RESTARTED) {
+				j->full = j->restart_full;
+				j->restart_full = false;
+				snprintf(j->reason, sizeof(j->reason), j->full ? "api" : "live");
+				again = true;
+			} else if (failed && retries < LIVE_RETRIES &&
+				session_directory_find(j->device, SESSION_STATE_READY, &session) == 1 &&
+				strcmp(session.id, j->session_id) == 0) {
+				delay_ms = (g_hooks && g_hooks->live_retry_ms ? g_hooks->live_retry_ms : 2000) << retries;
+				retries++;
+				j->full = false;
+				snprintf(j->reason, sizeof(j->reason), "retry");
+				again = true;
 			}
-			if (rep->device_objections)
-				sr_warning("sync[%s]: the device objected to %u message(s)", j->device, rep->device_objections);
 		}
+		if (!again) {
+			j->running = false;
+			j->phase[0] = j->phase_datastore[0] = '\0';
+			pthread_cond_broadcast(&g_done);
+			pthread_mutex_unlock(&g_lock);
+			if (rep && !held) /* after the state it reports can be queried */
+				publish(j, rep, reason, seconds);
+			break;
+		}
+		pthread_mutex_unlock(&g_lock);
+		if (rep && !held)
+			publish(j, rep, reason, seconds);
+		job_pause(j, delay_ms);
+		pthread_mutex_lock(&g_lock);
+		if (j->next_session[0]) { /* redocked during the pause */
+			snprintf(j->session_id, sizeof(j->session_id), "%s", j->next_session);
+			j->next_session[0] = '\0';
+			j->cancel = 0;
+			snprintf(j->reason, sizeof(j->reason), "automatic");
+			retries = 0;
+		} else if (j->cancel || g_stopping) { /* undocked during the pause: a normal ending, no report */
+			j->running = false;
+			j->phase[0] = '\0';
+			pthread_cond_broadcast(&g_done);
+			pthread_mutex_unlock(&g_lock);
+			break;
+		}
+		j->wake_bits = 0;
+		j->started = time(NULL);
+		j->runs++;
+		snprintf(j->phase, sizeof(j->phase), "starting");
+		operations_begin_external("sync.run", j->device, j->session_id, cancel_job, NULL, j->operation_id);
+		pthread_mutex_unlock(&g_lock);
 	}
-
-	pthread_mutex_lock(&g_lock);
-	if (rep) {
-		j->report = *rep;
-		j->have_report = true;
-	}
-	j->finished = time(NULL);
-	j->running = false;
-	j->phase[0] = '\0';
-	j->phase_datastore[0] = '\0';
-	sjson_out_t o;
-	sjson_out_init(&o);
-	if (rep) {
-		sjson_object_begin(&o);
-		sjson_kv_string(&o, "reason", j->reason);
-		sjson_kv_int(&o, "seconds", (int64_t)(j->finished - j->started));
-		sjson_key(&o, "report");
-		write_report(&o, rep);
-		sjson_object_end(&o);
-	}
-	finish_operation(j->operation_id, rep, j->cancelled_by_client);
-	pthread_cond_broadcast(&g_done);
-	pthread_mutex_unlock(&g_lock);
-	if (rep)
-		emit("sync.finished", j->device, &o);
-	sjson_out_free(&o);
 	free(rep);
 	return NULL;
 }
@@ -657,8 +1095,14 @@ static job_t *slot_for(const char *device)
 	return j;
 }
 
+/* What a waiting sync.run watches: it is done once this passes `mark`. */
+static unsigned passes(const job_t *j, bool full)
+{
+	return full ? j->catchups : j->catchups + j->batches;
+}
+
 static sync_request_result_t request(const char *device, bool full, const char *reason, int delay_seconds,
-	char *resolved_name, size_t resolved_size)
+	char *resolved_name, size_t resolved_size, unsigned *mark)
 {
 	if (!g_running || g_stopping)
 		return SYNC_REQUEST_UNAVAILABLE;
@@ -690,9 +1134,28 @@ static sync_request_result_t request(const char *device, bool full, const char *
 		pthread_mutex_unlock(&g_lock);
 		return SYNC_REQUEST_UNAVAILABLE;
 	}
+	if (mark)
+		*mark = passes(j, full);
 	if (j->running) {
+		sync_request_result_t r = SYNC_REQUEST_ALREADY_RUNNING;
+		if (g_cfg.live && (j->cancel || strcmp(j->session_id, session.id) != 0)) {
+			snprintf(j->next_session, sizeof(j->next_session), "%s", session.id);
+			job_cancel(j);
+			r = SYNC_REQUEST_STARTED;
+		} else if (j->in_live) {
+			bool streams[SYNC_STREAM_COUNT];
+			for (int i = 0; i < SYNC_STREAM_COUNT; i++)
+				streams[i] = sync_prefs_effective_stream(&global, &prefs, (sync_stream_t)i).enabled;
+			if (full || memcmp(streams, j->streams, sizeof(streams)) != 0) {
+				j->restart_full = full;
+				job_wake(j, SYNC_LIVE_RESTART);
+			} else {
+				job_wake(j, SYNC_LIVE_NOW);
+			}
+			r = SYNC_REQUEST_STARTED;
+		}
 		pthread_mutex_unlock(&g_lock);
-		return SYNC_REQUEST_ALREADY_RUNNING;
+		return r;
 	}
 	if (j->thread_valid) { /* the previous run's thread has finished; reap it */
 		pthread_t t = j->thread;
@@ -708,6 +1171,9 @@ static sync_request_result_t request(const char *device, bool full, const char *
 	snprintf(j->session_id, sizeof(j->session_id), "%s", session.id);
 	j->cancel = 0;
 	j->cancelled_by_client = false;
+	j->next_session[0] = '\0';
+	j->restart_full = false;
+	j->wake_bits = 0;
 	j->full = full;
 	j->delay_seconds = delay_seconds;
 	snprintf(j->reason, sizeof(j->reason), "%s", reason ? reason : "api");
@@ -731,7 +1197,7 @@ static sync_request_result_t request(const char *device, bool full, const char *
 sync_request_result_t sync_service_request(const char *device, bool full, const char *reason, char *resolved_name,
 	size_t resolved_size)
 {
-	return request(device, full, reason, 0, resolved_name, resolved_size);
+	return request(device, full, reason, 0, resolved_name, resolved_size, NULL);
 }
 
 void sync_service_device_state(const char *session_id, const char *state, const char *device_name)
@@ -751,14 +1217,18 @@ void sync_service_device_state(const char *session_id, const char *state, const 
 			return;
 		if (!sync_prefs_effective_automatic(&global, &prefs).enabled)
 			return;
-		sync_request_result_t r = request(device_name, false, "automatic", g_cfg.settle_seconds, NULL, 0);
+		sync_request_result_t r = request(device_name, false, "automatic", g_cfg.settle_seconds, NULL, 0, NULL);
 		if (r != SYNC_REQUEST_STARTED && r != SYNC_REQUEST_ALREADY_RUNNING)
 			sr_info("sync[%s]: automatic sync not started: %s", device_name, sync_request_result_str(r));
 	} else if (strcmp(state, "closing") == 0 || strcmp(state, "closed") == 0) {
 		pthread_mutex_lock(&g_lock);
 		for (int i = 0; i < MAX_JOBS; i++)
-			if (g_jobs[i].used && g_jobs[i].running && strcmp(g_jobs[i].session_id, session_id) == 0)
-				g_jobs[i].cancel = 1;
+			if (g_jobs[i].used && g_jobs[i].running) {
+				if (strcmp(g_jobs[i].next_session, session_id) == 0)
+					g_jobs[i].next_session[0] = '\0';
+				if (strcmp(g_jobs[i].session_id, session_id) == 0)
+					job_cancel(&g_jobs[i]);
+			}
 		pthread_mutex_unlock(&g_lock);
 	}
 }
@@ -787,7 +1257,8 @@ static bool m_sync_run(void *ctx, const sjson_value_t *params, api_role_t role, 
 		return api_fail(err, -32602, "invalid_params", "'timeout_seconds' must be between 1 and 3600%s", NULL);
 
 	char name[128] = "";
-	sync_request_result_t r = sync_service_request(device, full, "api", name, sizeof(name));
+	unsigned mark = 0;
+	sync_request_result_t r = request(device, full, "api", 0, name, sizeof(name), &mark);
 	switch (r) {
 	case SYNC_REQUEST_NOT_CONNECTED:
 		return api_fail(err, 0, "not_connected", device && *device ? "device '%s' is not connected" :
@@ -812,9 +1283,9 @@ static bool m_sync_run(void *ctx, const sjson_value_t *params, api_role_t role, 
 		struct timespec until;
 		clock_gettime(CLOCK_REALTIME, &until);
 		until.tv_sec += (time_t)timeout;
-		while (j->running && !g_stopping)
+		while (j->running && passes(j, full) <= mark && !g_stopping)
 			if (pthread_cond_timedwait(&g_done, &g_lock, &until) == ETIMEDOUT) {
-				timed_out = j->running;
+				timed_out = j->running && passes(j, full) <= mark;
 				break;
 			}
 	}
@@ -886,15 +1357,31 @@ bool sync_service_start(const char *profile_dir, const char *config_path)
 	}
 	g_stopping = 0;
 	memset(g_jobs, 0, sizeof(g_jobs));
+	for (int i = 0; i < MAX_JOBS; i++) {
+		if (pipe(g_wake[i]) != 0) {
+			sr_error("sync: cannot create a pipe (%s); synchronization is not started", strerror(errno));
+			while (i-- > 0) {
+				close(g_wake[i][0]);
+				close(g_wake[i][1]);
+			}
+			return false;
+		}
+		for (int k = 0; k < 2; k++) {
+			fcntl(g_wake[i][k], F_SETFL, O_NONBLOCK);
+			fcntl(g_wake[i][k], F_SETFD, FD_CLOEXEC);
+		}
+	}
 	g_running = true;
+	if (g_cfg.live)
+		syncd_api_set_store_observer(api, on_store_changed, NULL);
 	syncd_api_register_method(api, "sync.run", API_ROLE_USER,
 		"Start a synchronization of a connected device (optionally wait for it)", m_sync_run, NULL);
 	syncd_api_register_method(api, "sync.status", API_ROLE_READER,
 		"Running and last synchronization per device, and the write policy", m_sync_status, NULL);
 	syncd_api_add_capability(api, "sync.run");
-	sr_info("sync: engine ready (acknowledge=%s push=%s push_deletes=%s push_pim=%s conflict=%s)", g_cfg.acknowledge ? "on" : "off",
+	sr_info("sync: engine ready (acknowledge=%s push=%s push_deletes=%s push_pim=%s live=%s conflict=%s)", g_cfg.acknowledge ? "on" : "off",
 		g_cfg.push ? "on" : "off", g_cfg.push_deletes ? "on" : "off", g_cfg.push_pim ? "on" : "off",
-		store_conflict_policy_str(syncd_api_runtime_conflict_policy()));
+		g_cfg.live ? "on" : "off", store_conflict_policy_str(syncd_api_runtime_conflict_policy()));
 	return true;
 }
 
@@ -903,9 +1390,10 @@ void sync_service_stop(void)
 	if (!g_running)
 		return;
 	g_stopping = 1;
+	syncd_api_set_store_observer(syncd_api_runtime_api(), NULL, NULL);
 	pthread_mutex_lock(&g_lock);
 	for (int i = 0; i < MAX_JOBS; i++)
-		g_jobs[i].cancel = 1;
+		job_cancel(&g_jobs[i]);
 	pthread_cond_broadcast(&g_done);
 	pthread_mutex_unlock(&g_lock);
 	for (int i = 0; i < MAX_JOBS; i++) {
@@ -916,6 +1404,10 @@ void sync_service_stop(void)
 		pthread_mutex_unlock(&g_lock);
 		if (join)
 			pthread_join(t, NULL);
+	}
+	for (int i = 0; i < MAX_JOBS; i++) {
+		close(g_wake[i][0]);
+		close(g_wake[i][1]);
 	}
 	g_running = false;
 }

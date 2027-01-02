@@ -23,6 +23,13 @@
  *     push_pim = false       # with push: also write contacts, appointments and tasks
  *                            # (leave off until `rra-write pim-selftest` has passed)
  *     settle_seconds = 3     # wait after "ready" before an automatic run
+ *     live = false           # keep the session open after a run and apply changes
+ *                            # as they happen, while the device stays connected
+ *
+ * With live = true a run's catch-up finishes as usual (its operation ends and
+ * sync.finished is sent) and the thread then holds the session. No operation
+ * turn and no store transaction are held while it waits. Each batch is its own
+ * operation and its own store run, reported with reason "live".
  *
  * The conflict policy is [store] conflict (api_config.h).
  *
@@ -43,6 +50,7 @@ typedef struct {
 	bool push;
 	bool push_deletes;
 	bool push_pim;
+	bool live;
 	int settle_seconds;
 } sync_service_config_t;
 

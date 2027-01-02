@@ -74,6 +74,13 @@ typedef struct {
 	uint16_t last_put_stuff[8];
 	size_t last_put_chunks;
 
+	/* mid-session actions: each byte written to ctl[1] runs on_ctl on the device's thread */
+	bool renotify_on_get;           /* once: announce the first requested object again while it is being fetched */
+	bool notify_on_ack;             /* every acknowledgement raises a "changed" notice */
+	bool have_ctl;
+	int ctl[2];
+	void (*on_ctl)(void *fwd, char what);
+
 	int cmd_fd, data_fd;
 	pthread_t thread;
 } fwd_t;
@@ -292,6 +299,10 @@ static inline bool fwd_handle_command(fwd_t *d)
 		for (uint32_t i = 0; i < count; i++) {
 			uint32_t id = rra_get_u32(payload + 12 + 4 * (size_t)i);
 			fwd_object_t *o = fwd_find(d, id);
+			if (d->renotify_on_get) {
+				d->renotify_on_get = false;
+				fd_send_notify_ids(d->cmd_fd, RRA_NOTIFY_UPDATE, FWD_FILE_TYPE, 1, &id, 1, false);
+			}
 			if (!o || type != FWD_FILE_TYPE)
 				fwd_send_error(d, type, id, 0x80070002u);
 			else
@@ -309,6 +320,8 @@ static inline bool fwd_handle_command(fwd_t *d)
 			fwd_send_error(d, rra_get_u32(payload), id, 0x80004005u);
 		else if (!d->ack_ignored)
 			o->changed = false;
+		if (d->notify_on_ack && o)
+			fd_send_notify_ids(d->cmd_fd, RRA_NOTIFY_UPDATE, FWD_FILE_TYPE, 1, &id, 1, false);
 		/* librra expects no answer to an acknowledgement */
 	} else if (command == RRA_CMD_NEGOTIATION && size == 16 && rra_get_u32(payload + 4) == rra_get_u32(payload + 8) &&
 		rra_get_u32(payload + 12) == RRA_NEG_FLAG_CONFIRM_ID) {
@@ -337,9 +350,17 @@ static inline void *fwd_thread(void *arg)
 {
 	fwd_t *d = arg;
 	for (;;) {
-		struct pollfd p[2] = { { .fd = d->cmd_fd, .events = POLLIN }, { .fd = d->data_fd, .events = POLLIN } };
-		if (poll(p, 2, -1) <= 0)
+		struct pollfd p[3] = { { .fd = d->cmd_fd, .events = POLLIN }, { .fd = d->data_fd, .events = POLLIN },
+			{ .fd = d->have_ctl ? d->ctl[0] : -1, .events = POLLIN } };
+		if (poll(p, 3, -1) <= 0)
 			break;
+		if (p[2].revents & POLLIN) {
+			char what;
+			if (read(d->ctl[0], &what, 1) != 1 || what == 'X')
+				break; /* X: the link drops */
+			d->on_ctl(d, what);
+			continue;
+		}
 		if (p[0].revents & (POLLIN | POLLHUP | POLLERR)) {
 			if (!fwd_handle_command(d))
 				break;

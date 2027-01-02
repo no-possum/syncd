@@ -44,7 +44,7 @@ real device.** See "What is verified" at the end.
 
        curl -u alice -X PROPFIND -H 'Depth: 1' http://127.0.0.1:8008/dav/devices/
 
-Every setting is in [CONFIGURATION.md](CONFIGURATION.md), section `[services.dav]`.
+Every setting is in CONFIGURATION.md, section `[services.dav]`.
 
 An unknown key in `[services.dav]` is an error and DAV does not start, so a
 typo cannot leave the server more open than intended. DAV needs `[api]
