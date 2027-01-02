@@ -105,7 +105,10 @@ static int run_tool(char *out, size_t out_size, const char *const *extra)
 	out[used] = '\0';
 	close(pipefd[0]);
 	int status = 0;
-	assert(waitpid(pid, &status, 0) == pid && WIFEXITED(status));
+	assert(waitpid(pid, &status, 0) == pid);
+	if (!WIFEXITED(status))
+		fprintf(stderr, "tool died on signal %d; it said:\n%s\n", WTERMSIG(status), out);
+	assert(WIFEXITED(status));
 	return WEXITSTATUS(status);
 }
 
@@ -154,7 +157,10 @@ static int run_tool_interrupted(char *out, size_t out_size, const char *const *e
 	close(pipefd[0]);
 	assert(sent);
 	int status = 0;
-	assert(waitpid(pid, &status, 0) == pid && WIFEXITED(status));
+	assert(waitpid(pid, &status, 0) == pid);
+	if (!WIFEXITED(status))
+		fprintf(stderr, "tool died on signal %d; it said:\n%s\n", WTERMSIG(status), out);
+	assert(WIFEXITED(status));
 	return WEXITSTATUS(status);
 }
 
