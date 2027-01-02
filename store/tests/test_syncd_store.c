@@ -709,7 +709,9 @@ static void test_write_failure(void)
 	signal(SIGXFSZ, before);
 	assert(r == STORE_ERR_IO);
 	const char *e = syncd_store_last_error(s);
-	assert(strstr(e, "COMMIT: disk I/O error (SQLite error 778") && strstr(e, strerror(EFBIG)));
+	assert(strstr(e, "COMMIT: disk I/O error (SQLite error 778"));
+	/* SQLite before 3.45 may not pass the system's reason on (3.40.1, Debian 12, does not). */
+	assert(sqlite3_libversion_number() < 3045000 || strstr(e, strerror(EFBIG)));
 
 	store_check_report_t k;
 	assert(syncd_store_check(s, false, &k) == STORE_OK && store_check_clean(&k));
