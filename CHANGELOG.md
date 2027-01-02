@@ -5,7 +5,7 @@ once, in `CMakeLists.txt`. The public API has its own version, reported by
 `syncd.hello`: its minor number goes up for additions, its major number only when
 something is removed or changes meaning.
 
-## Unreleased
+## 1.1.0 - 2027-01-01
 
 ### Added
 

@@ -1,6 +1,6 @@
 # Maintainer: The Syncd Authors <elishawedlake@gmail.com>
 pkgname=syncd
-pkgver=1.0.0
+pkgver=1.1.0
 pkgrel=1
 pkgdesc='Sync daemon for Windows CE and Windows Mobile devices'
 arch=('x86_64' 'aarch64' 'armv7h')

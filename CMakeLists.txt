@@ -2,7 +2,7 @@
 cmake_minimum_required(VERSION 3.16)
 # The product version. Defined here and nowhere else: the build derives
 # syncd_version.h (daemon, CLI and every tool's --version) from it.
-project(syncd VERSION 1.0.0 LANGUAGES C)
+project(syncd VERSION 1.1.0 LANGUAGES C)
 
 configure_file(cmake/syncd_version.h.in ${CMAKE_CURRENT_BINARY_DIR}/generated/syncd_version.h @ONLY)
 include_directories(${CMAKE_CURRENT_BINARY_DIR}/generated)
